@@ -153,6 +153,12 @@
     ],
     "experiments": {
       "typedRoutes": false
+    },
+    "owner": "joao_thallys",
+    "extra": {
+      "eas": {
+        "projectId": "52f463d1-d0fb-4231-897f-78c3c3127fd7"
+      }
     }
   }
 }
