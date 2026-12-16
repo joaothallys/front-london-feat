@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { FlatList, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, FlatList, StyleSheet, Text, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -111,10 +111,12 @@ export default function Create() {
     if (existing) return existing.name || "Meu treino";
     if (planDay) return planDay.name || "Dia";
     if (program) return program.name || "Meu treino";
-    return "Meu treino";
+    return "";
   });
   const [q, setQ] = useState("");
   const [tab, setTab] = useState("todos");
+  const [saving, setSaving] = useState(false);
+  const [touched, setTouched] = useState(false);
   const [muscle, setMuscle] = useState("");
   const [items, setItems] = useState(() => {
     if (existing) return cloneItems(existing.items);
@@ -159,7 +161,23 @@ export default function Create() {
     setMuscle("");
   }
 
+  function leave() {
+    if (muscle) {
+      setMuscle("");
+      return;
+    }
+    if (!touched) {
+      router.back();
+      return;
+    }
+    Alert.alert("Sair sem salvar?", "As mudanças nesta ficha serão perdidas.", [
+      { text: "Continuar editando", style: "cancel" },
+      { text: "Sair", style: "destructive", onPress: () => router.back() }
+    ]);
+  }
+
   function toggle(ex) {
+    setTouched(true);
     const next = toItem(ex);
     setItems((cur) => {
       if (cur.some((it) => it.id === next.id)) {
@@ -170,15 +188,18 @@ export default function Create() {
   }
 
   function remove(index) {
+    setTouched(true);
     setItems((cur) => cur.filter((_, i) => i !== index));
   }
 
   async function save() {
-    const title = name || (mode === "plan" ? "Dia" : "Meu treino");
+    if (saving) return;
+    setSaving(true);
+    const title = name.trim() || (mode === "plan" ? "Dia" : "Meu treino");
     if (mode === "plan") {
       replacePlanDay(state, planIndex, { name: title, items });
       refresh();
-      router.replace({ pathname: "/(tabs)/workouts", params: { open: "plans" } });
+      router.replace("/(tabs)/home");
       return;
     }
 
@@ -196,7 +217,7 @@ export default function Create() {
     }
     upsertCustom(state, { id, name: title, items });
     refresh();
-    router.replace({ pathname: "/(tabs)/workouts", params: { open: "saved" } });
+    router.navigate({ pathname: "/(tabs)/workouts", params: { open: "saved" } });
   }
 
   function renderExercise({ item: ex }) {
@@ -219,7 +240,7 @@ export default function Create() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.top}>
-        <HapticPressable style={styles.back} onPress={() => (muscle ? setMuscle("") : router.back())}>
+        <HapticPressable style={styles.back} onPress={leave} accessibilityLabel="Voltar">
           <Ionicons name="chevron-back" size={22} color={colors.text} />
         </HapticPressable>
         <Text style={styles.title}>{mode === "saved" || mode === "plan" ? "Editar ficha" : "Nova ficha"}</Text>
@@ -232,22 +253,22 @@ export default function Create() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View>
-            <Field label={mode === "plan" ? "Nome do dia" : "Nome do treino"} value={name} onChangeText={setName} autoCapitalize="words" />
+            <Field label={mode === "plan" ? "Nome do dia" : "Nome do treino"} value={name} onChangeText={(v) => { setName(v); setTouched(true); }} placeholder="Ex.: Peito e tríceps" autoCapitalize="words" />
 
-            <Text style={styles.section}>Na ficha · {items.length}</Text>
+            <Text style={styles.section}>{items.length ? "Na ficha (" + items.length + ")" : "Escolha os exercícios"}</Text>
             {items.length ? items.map((it, i) => {
               const view = ChestLibraryService.view(it.id);
               return (
                 <View key={(it.id || "ex") + "-" + i} style={styles.picked}>
-                  <ExerciseThumb exercise={view} size={44} showMuscle={false} />
+                  <ExerciseThumb exercise={view} size={44} />
                   <Text style={styles.pickedName} numberOfLines={1}>{view ? view.name : it.id}</Text>
-                  <HapticPressable onPress={() => remove(i)}>
+                  <HapticPressable onPress={() => remove(i)} hitSlop={12} accessibilityLabel="Tirar da ficha">
                     <Ionicons name="close" size={18} color={colors.muted} />
                   </HapticPressable>
                 </View>
               );
             }) : (
-              <Text style={styles.hint}>Escolha os exercícios abaixo. Toque de novo para tirar da ficha.</Text>
+              <Text style={styles.hint}>Toque para adicionar. Toque de novo para tirar.</Text>
             )}
 
             <View style={styles.search}>
@@ -314,9 +335,9 @@ export default function Create() {
 
       <View style={styles.footer}>
         <Button
-          label={mode === "saved" || mode === "plan" ? "Salvar alterações" : "Salvar ficha"}
+          label={saving ? "Salvando…" : mode === "saved" || mode === "plan" ? "Salvar alterações" : "Salvar ficha"}
           onPress={save}
-          disabled={!items.length}
+          disabled={!items.length || saving}
         />
       </View>
     </SafeAreaView>
@@ -328,7 +349,7 @@ function styleFactory(c) {
   safe: { flex: 1, backgroundColor: c.bg },
   top: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, marginBottom: 4 },
   back: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface, alignItems: "center", justifyContent: "center" },
-  title: { flex: 1, textAlign: "center", color: c.text, fontSize: 18, fontWeight: "800", marginRight: 40 },
+  title: { flex: 1, textAlign: "center", color: c.text, fontSize: 18, fontWeight: "700", marginRight: 40 },
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   section: { color: c.text, fontSize: 17, fontWeight: "700", letterSpacing: -0.2, marginTop: 4, marginBottom: 8 },
   hint: { color: c.muted, fontSize: 13, lineHeight: 18, marginBottom: 12 },
@@ -336,13 +357,13 @@ function styleFactory(c) {
   pickedName: { flex: 1, color: c.text, fontWeight: "700" },
   search: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: c.surface, borderRadius: 14, paddingHorizontal: 12, height: 44, marginTop: 8, borderWidth: 1, borderColor: "transparent" },
   input: { flex: 1, color: c.text, fontSize: 16 },
-  tabs: { flexDirection: "row", marginTop: 12, marginBottom: 8, backgroundColor: c.surface, borderRadius: 999, padding: 4 },
-  tab: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 999 },
+  tabs: { flexDirection: "row", marginTop: 12, marginBottom: 8, backgroundColor: c.surface, borderRadius: 12, padding: 3 },
+  tab: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 10 },
   tabOn: { backgroundColor: c.surface3 },
-  tabTxt: { color: c.muted, fontWeight: "800", fontSize: 11, letterSpacing: 0.4, textTransform: "uppercase" },
+  tabTxt: { color: c.muted, fontWeight: "600", fontSize: 13 },
   tabTxtOn: { color: c.text },
   muscleChip: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: c.redSoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 8 },
-  muscleChipT: { color: c.text, fontWeight: "800", fontSize: 12 },
+  muscleChipT: { color: c.text, fontWeight: "700", fontSize: 12 },
   count: { color: c.muted, fontSize: 12, marginBottom: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
   muscleRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },

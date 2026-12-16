@@ -1,7 +1,8 @@
 import { setApiBaseUrl } from "@shared/platform/env.js";
 
 const PROD = "https://back-lodon-feat-production.up.railway.app";
-const WEB = "https://lumenfit-web.vercel.app";
+const WEB = "https://www.lumenfit.com.br";
+const STORE = "https://apps.apple.com/br/app/lumenfit/id6811069317";
 
 export function resolveApiUrl() {
   const env = process.env.EXPO_PUBLIC_API_URL;
@@ -20,12 +21,11 @@ export function applyApiUrl() {
   return resolveApiUrl();
 }
 
-// Link do app no texto de compartilhamento. Defina EXPO_PUBLIC_APP_STORE_URL
-// (https://apps.apple.com/br/app/...) quando tiver o link da loja; até lá usa o site.
+// Link do app na App Store, usado no texto de compartilhamento.
 export function resolveStoreUrl() {
   const env = process.env.EXPO_PUBLIC_APP_STORE_URL;
   if (env && String(env).trim()) return String(env).trim();
-  return resolveWebUrl();
+  return STORE;
 }
 
 // App ID da Meta (developers.facebook.com). O Instagram só abre o editor de

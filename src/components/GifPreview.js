@@ -82,7 +82,7 @@ function styleFactory(c) {
   title: {
     color: c.text,
     fontSize: 18,
-    fontWeight: "800",
+    fontWeight: "700",
     textAlign: "center",
     marginTop: 14
   },

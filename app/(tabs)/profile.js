@@ -1,55 +1,18 @@
-import React, { useEffect, useState } from "react";
-import { Alert, Image, Text, View } from "react-native";
+import React from "react";
+import { Alert, Linking, Text, View } from "react-native";
 import { router } from "expo-router";
 import { SessionService } from "@shared/services/account/SessionService.js";
-import { BiometricService } from "@shared/services/account/BiometricService.js";
 import { store } from "@shared/store/local-store.js";
-import { Button, Cell, Group, Row, Screen, Section, Title } from "../../src/components/ui.js";
+import Constants from "expo-constants";
+import { Cell, Group, Screen, Section, Title } from "../../src/components/ui.js";
 import { useAppState } from "../../src/state/AppState.js";
-import { useStyles, useTheme } from "../../src/theme.js";
-import { playRestAlertNow, setRestSoundOn } from "../../src/session/restAlert.js";
-import { confirmDeleteAccount } from "@shared/services/account/deleteAccountFlow.js";
+import { useStyles } from "../../src/theme.js";
 
 export default function Profile() {
-  const { preference } = useTheme();
   const styles = useStyles(styleFactory);
   const { state, refresh } = useAppState();
   const mins = (state.history || []).reduce((a, h) => a + (Number(h.duration) || 0), 0);
   const streak = weekStreak(state.history);
-  const [faceOn, setFaceOn] = useState(false);
-  const [faceLabel, setFaceLabel] = useState("Face ID");
-  const [faceOk, setFaceOk] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const loggedIn = SessionService.hasToken();
-
-  useEffect(() => {
-    let live = true;
-    (async () => {
-      const can = await BiometricService.canUse();
-      const on = await BiometricService.isEnabled();
-      const label = await BiometricService.label();
-      if (!live) return;
-      setFaceOk(can);
-      setFaceOn(on);
-      setFaceLabel(label);
-    })();
-    return () => { live = false; };
-  }, []);
-
-  async function toggleFace(next) {
-    if (!faceOk) {
-      Alert.alert(faceLabel, "Cadastre o " + faceLabel + " no iPhone em Ajustes → Face ID e Código.");
-      return;
-    }
-    if (!next) {
-      await BiometricService.disable();
-      setFaceOn(false);
-      return;
-    }
-    const ok = await BiometricService.enable();
-    if (ok) setFaceOn(true);
-  }
-
   function logout() {
     Alert.alert("Sair da conta?", "Seus treinos continuam salvos na sua conta.", [
       { text: "Cancelar", style: "cancel" },
@@ -66,72 +29,58 @@ export default function Profile() {
     ]);
   }
 
-  function toggleSound(on) {
-    setRestSoundOn(on);
-    if (on) playRestAlertNow();
-    if (SessionService.hasToken()) SessionService.pushProfile(state).catch(() => {});
-    refresh();
-  }
+  const name = state.profile.name || "Aluno";
+  const version = Constants.expoConfig && Constants.expoConfig.version;
 
   return (
     <Screen>
       <Title>Perfil</Title>
-      <View style={styles.center}>
-        <Image source={require("../../assets/logo.png")} style={styles.logo} />
-        <Text style={styles.name}>{state.profile.name || "Aluno"}</Text>
-        <Text style={styles.badge}>{publicEmail(state.profile.email) || "Aluno LumenFit"}</Text>
+      <View style={styles.head}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarTxt}>{name.trim().charAt(0).toUpperCase()}</Text>
+        </View>
+        <View style={styles.grow}>
+          <Text style={styles.name} numberOfLines={1}>{name}</Text>
+          {publicEmail(state.profile.email) ? <Text style={styles.badge} numberOfLines={1}>{publicEmail(state.profile.email)}</Text> : null}
+        </View>
       </View>
       <View style={styles.stats}>
         <Stat n={(state.history || []).length} l="Treinos" />
         <Stat n={streak} l={streak === 1 ? "Semana seguida" : "Semanas seguidas"} />
         <Stat n={fmtHours(mins)} l="Treinando" />
       </View>
-      <Section>Perfil</Section>
-      <Row title="Medidas corporais" subtitle="Altura, peso e meta" onPress={() => router.push("/measures")} />
-      <Row title="Nível e treino" subtitle={LEVELS[state.profile.level] || "Ajustar nível e descanso"} onPress={() => router.push("/settings")} />
-      <Row title="Locais de treino" subtitle={(state.locations || []).length + " locais"} onPress={() => router.push("/locations")} />
-      <Section>Preferências</Section>
+      <Section>Seu treino</Section>
       <Group>
-        <Cell
-          title="Aviso sonoro do intervalo"
-          subtitle={state.profile.sound !== false ? "Beep quando o descanso acaba" : "Desligado: só vibra no fim do descanso"}
-          switchOn={state.profile.sound !== false}
-          onSwitch={toggleSound}
-        />
-        <Cell
-          title={faceLabel}
-          subtitle={faceOn ? "Desbloqueio do app ligado" : "Desbloquear o LumenFit no iPhone"}
-          switchOn={faceOn}
-          onSwitch={toggleFace}
-        />
-        <Cell
-          last
-          title="Aparência"
-          value={{ system: "Sistema", light: "Claro", dark: "Escuro" }[preference] || "Sistema"}
-          onPress={() => router.push("/settings")}
-        />
+        <Cell title="Medidas corporais" onPress={() => router.push("/measures")} />
+        <Cell title="Locais de treino" value={activePlace(state)} onPress={() => router.push("/locations")} />
+        <Cell last title="Recuperação muscular" onPress={() => router.push("/recovery")} />
+      </Group>
+      <Section>App</Section>
+      <Group>
+        <Cell title="Ajustes" value={LEVELS[state.profile.level] || ""} onPress={() => router.push("/settings")} />
+        <Cell last title="Ajuda e contato" onPress={() => Linking.openURL(SUPPORT_URL).catch(() => {})} />
       </Group>
       <Section>Conta</Section>
-      <View style={styles.logoutWrap}>
-        <Button ghost label="Sair da conta" onPress={logout} />
-        {loggedIn ? (
-          <Button
-            danger
-            label={deleting ? "Excluindo conta…" : "Excluir minha conta"}
-            disabled={deleting}
-            onPress={() => confirmDeleteAccount({ deleting, setDeleting, refresh })}
-          />
-        ) : null}
-      </View>
+      <Group>
+        <Cell last danger title="Sair da conta" onPress={logout} />
+      </Group>
+      {version ? <Text style={styles.version}>LumenFit {version}</Text> : null}
     </Screen>
   );
 }
+
+function activePlace(state) {
+  const loc = (state.locations || []).find((row) => row.id === state.activeLocationId);
+  return (loc && loc.name) || "";
+}
+
+const SUPPORT_URL = "https://suporte-lumen-fit.vercel.app";
 
 const LEVELS = { iniciante: "Iniciante", intermediario: "Intermediário", avancado: "Avançado" };
 
 function publicEmail(email) {
   const text = String(email || "");
-  return /@signin\.londonfitness\.local$/.test(text) ? "" : text;
+  return /@signin\.londonfitness\.local$|^aluno@londonfitness\.com$/.test(text) ? "" : text;
 }
 
 function fmtHours(mins) {
@@ -173,15 +122,16 @@ function Stat({ n, l }) {
 
 function styleFactory(c) {
   return {
-  center: { alignItems: "center", marginBottom: 16 },
-  logo: { width: 88, height: 88, borderRadius: 44, marginBottom: 8 },
-  name: { color: c.text, fontSize: 22, fontWeight: "800" },
+  head: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 12, marginBottom: 20 },
+  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: c.surface3, alignItems: "center", justifyContent: "center" },
+  avatarTxt: { color: c.text, fontSize: 24, fontWeight: "600" },
+  grow: { flex: 1 },
+  name: { color: c.text, fontSize: 22, fontWeight: "700" },
   badge: { color: c.muted, marginTop: 4, fontWeight: "600", fontSize: 13 },
   stats: { flexDirection: "row", gap: 8 },
-  stat: { flex: 1, backgroundColor: c.surface, borderRadius: 14, padding: 12, alignItems: "center", borderWidth: 1, borderColor: "transparent" },
-  statN: { color: c.text, fontWeight: "800", fontSize: 18 },
+  stat: { flex: 1, backgroundColor: c.surface, borderRadius: 14, padding: 12, alignItems: "center" },
+  statN: { color: c.text, fontWeight: "700", fontSize: 18 },
   statL: { color: c.muted, fontSize: 11, marginTop: 4, textAlign: "center" },
-  val: { color: c.muted2, fontWeight: "700" },
-  logoutWrap: { marginTop: 4 }
+  version: { color: c.muted, fontSize: 13, textAlign: "center", marginTop: 20 }
 };
 }

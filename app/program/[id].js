@@ -1,9 +1,9 @@
 import React from "react";
-import { Text } from "react-native";
+import { Alert, Text } from "react-native";
 import { useLocalSearchParams, router } from "expo-router";
 import { api, unwrap } from "@shared/api/client.js";
 import { SessionService } from "@shared/services/account/SessionService.js";
-import { Button, Card, Screen, TopBar } from "../../src/components/ui.js";
+import { Button, Cell, Group, Screen, Section, TopBar } from "../../src/components/ui.js";
 import { useAppState } from "../../src/state/AppState.js";
 import { useStartWorkout } from "../../src/session/useStartWorkout.js";
 import { D, exerciseOf } from "../../src/catalog.js";
@@ -17,8 +17,21 @@ export default function Program() {
   const p = D.programs.find((x) => x.id === id);
   if (!p) return <Screen><TopBar title="Programa" back /><Text style={{ color: colors.muted }}>Não encontrado.</Text></Screen>;
 
-  async function usePlan() {
+  function choosePlan() {
+    const hasPlan = state.plan && (state.plan.split || []).some((d) => (d.items || []).length);
+    if (!hasPlan) {
+      applyPlan();
+      return;
+    }
+    Alert.alert("Trocar de plano?", "\"" + p.name + "\" substitui o seu plano atual. O histórico de treinos continua salvo.", [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Trocar", onPress: applyPlan }
+    ]);
+  }
+
+  function applyPlan() {
     state.plan = JSON.parse(JSON.stringify(p));
+    state.planDay = 0;
     refresh();
     if (SessionService.hasToken()) {
       api.plans.generate({
@@ -39,20 +52,23 @@ export default function Program() {
   return (
     <Screen>
       <TopBar title={p.name} back />
-      <Text style={{ color: colors.muted, marginBottom: 12 }}>{p.blurb}</Text>
-      {p.split.map((d, i) => (
-        <Card key={i}>
-          <Text style={{ color: colors.text, fontWeight: "800" }}>{d.name}</Text>
-          <Text style={{ color: colors.muted, marginVertical: 8 }}>
-            {d.items.map((it) => (exerciseOf(it.id) && exerciseOf(it.id).name) || it.id).join(" · ")}
-          </Text>
-          <Button label="Iniciar este dia" onPress={() => {
-            startWorkout(d.name, d.items, { sourceType: "plan_day", sourceId: p.id });
-          }} />
-        </Card>
-      ))}
-      <Button ghost label="Editar como ficha" onPress={() => router.push({ pathname: "/create", params: { program: p.id } })} />
-      <Button ghost label="Usar como meu plano" onPress={usePlan} />
+      <Text style={{ color: colors.muted, fontSize: 16, lineHeight: 23 }}>{p.blurb}</Text>
+      <Button label="Usar como meu plano" onPress={choosePlan} style={{ marginTop: 20 }} />
+      <Section>{p.split.length} dias de treino</Section>
+      <Group>
+        {p.split.map((d, i) => (
+          <Cell
+            key={d.name + i}
+            last={i === p.split.length - 1}
+            title={d.name}
+            subtitle={d.items.map((it) => (exerciseOf(it.id) && exerciseOf(it.id).name) || it.id).join(", ")}
+            onPress={() => Alert.alert(d.name, "Quer treinar este dia agora, sem trocar o seu plano?", [
+              { text: "Cancelar", style: "cancel" },
+              { text: "Treinar agora", onPress: () => startWorkout(d.name, d.items, { sourceType: "plan_day", sourceId: p.id }) }
+            ])}
+          />
+        ))}
+      </Group>
     </Screen>
   );
 }

@@ -1,44 +1,31 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ScrollView } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Empty, Row } from "../../src/components/ui.js";
+import { Empty, Row, Segmented } from "../../src/components/ui.js";
 import { ExerciseThumb } from "../../src/components/ExerciseThumb.js";
 import { HapticPressable } from "../../src/components/HapticPressable.js";
 import Swipeable from "../../src/components/Swipeable.js";
-import { openWorkoutShare } from "../../src/session/presentSummary.js";
 import { useAppState } from "../../src/state/AppState.js";
-import { useLive } from "../../src/state/LiveSession.js";
-import { useStartWorkout } from "../../src/session/useStartWorkout.js";
 import { D, exerciseOf } from "../../src/catalog.js";
 import { SessionService } from "@shared/services/account/SessionService.js";
 import { api } from "@shared/api/client.js";
-import { removePlan, removePlanDay } from "../../src/plan.js";
-import { weekdaySummary } from "@shared/domain/weekdays.js";
 import { fmtInt } from "../../src/workout/stats.js";
 import { useStyles, useTheme } from "../../src/theme.js";
 
 const TABS = [
-  ["done", "Treinos"],
-  ["saved", "Salvos"],
-  ["plans", "Planos"],
-  ["programs", "Programas"]
+  ["saved", "Fichas"],
+  ["programs", "Programas"],
+  ["done", "Histórico"]
 ];
-
-function planDaySubtitle(day) {
-  const count = (day.items || []).length;
-  const exercises = count + " exercício" + (count === 1 ? "" : "s");
-  const when = weekdaySummary(day);
-  return when ? when + " · " + exercises : exercises;
-}
 
 function fmtDate(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("pt-BR");
+  return d.toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
 }
 
 function DeleteAction({ onPress, styles }) {
@@ -52,7 +39,7 @@ function DeleteAction({ onPress, styles }) {
 
 function EditBtn({ onPress, styles, colors }) {
   return (
-    <HapticPressable style={styles.editBtn} onPress={onPress} hitSlop={8}>
+    <HapticPressable style={styles.editBtn} onPress={onPress} hitSlop={8} accessibilityLabel="Editar ficha">
       <Ionicons name="pencil-outline" size={16} color={colors.muted} />
     </HapticPressable>
   );
@@ -63,9 +50,14 @@ export default function Workouts() {
   const styles = useStyles(styleFactory);
   const params = useLocalSearchParams();
   const { state, refresh } = useAppState();
-  const { setSummary } = useLive();
-  const startWorkout = useStartWorkout();
-  const [tab, setTab] = useState(params.open === "saved" ? "saved" : "done");
+  const [tab, setTab] = useState("saved");
+
+  // A aba fica montada: cada navegação com `open` precisa trocar o segmento.
+  useEffect(() => {
+    if (!TABS.some(([id]) => id === params.open)) return;
+    setTab(params.open);
+    router.setParams({ open: undefined });
+  }, [params.open]);
   const saved = state.custom || [];
   const programs = D.programs || [];
   const done = useMemo(() => {
@@ -74,12 +66,8 @@ export default function Workouts() {
     });
   }, [state.history]);
 
-  function startSplit(day, dayIndex) {
-    startWorkout(day.name, day.items, { sourceType: "plan_day", sourceId: day.id || (state.plan && state.plan.id) || null, dayIndex });
-  }
-
   function removeSaved(workout) {
-    Alert.alert("Excluir treino?", workout.name + " vai sair da sua lista.", [
+    Alert.alert("Excluir ficha?", workout.name + " vai sair da sua lista.", [
       { text: "Cancelar", style: "cancel" },
       {
         text: "Excluir",
@@ -90,35 +78,6 @@ export default function Workouts() {
           if (SessionService.hasToken() && workout.id) {
             api.workouts.remove(workout.id).catch(() => {});
           }
-        }
-      }
-    ]);
-  }
-
-  function removeDay(day, index) {
-    Alert.alert("Excluir dia?", (day.name || "Este dia") + " sai do seu plano.", [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Excluir",
-        style: "destructive",
-        onPress: () => {
-          removePlanDay(state, index);
-          if (SessionService.hasToken()) SessionService.pushProfile(state).catch(() => {});
-          refresh();
-        }
-      }
-    ]);
-  }
-
-  function removeWholePlan() {
-    Alert.alert("Excluir plano?", "Todos os dias do Meu Plano vão sair.", [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Excluir",
-        style: "destructive",
-        onPress: () => {
-          removePlan(state);
-          refresh();
         }
       }
     ]);
@@ -142,32 +101,18 @@ export default function Workouts() {
     ]);
   }
 
-  function countOf(id) {
-    if (id === "done") return done.length;
-    if (id === "saved") return saved.length;
-    if (id === "plans") return state.plan && state.plan.split ? state.plan.split.length : 0;
-    return programs.length;
-  }
-
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <ScrollView style={styles.flex} contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
         <View style={styles.head}>
           <Text style={styles.title}>Treinos</Text>
           <HapticPressable style={styles.fast} onPress={() => router.push("/fast")}>
-            <Ionicons name="flash-outline" size={16} color={colors.text} />
-            <Text style={styles.fastTxt}>Rápidos</Text>
+            <Ionicons name="timer-outline" size={16} color={colors.text} />
+            <Text style={styles.fastTxt}>Treino rápido</Text>
           </HapticPressable>
         </View>
 
-        <View style={styles.tabs}>
-          {TABS.map(([id, label]) => (
-            <HapticPressable key={id} style={[styles.tab, tab === id && styles.tabOn]} onPress={() => setTab(id)}>
-              <Text style={[styles.tabTxt, tab === id && styles.tabTxtOn]} numberOfLines={1}>{label}</Text>
-              <Text style={[styles.tabN, tab === id && styles.tabNOn]}>{countOf(id)}</Text>
-            </HapticPressable>
-          ))}
-        </View>
+        <Segmented options={TABS} value={tab} onChange={setTab} />
 
         {tab === "done" ? (
           done.length ? (
@@ -196,19 +141,7 @@ export default function Workouts() {
                         ) : null}
                       </View>
                     </HapticPressable>
-                    <HapticPressable
-                      style={styles.editBtn}
-                      onPress={() => openWorkoutShare(h, null, setSummary)}
-                      hitSlop={8}
-                      accessibilityLabel="Compartilhar treino"
-                    >
-                      <Ionicons name="share-outline" size={16} color={colors.muted} />
-                    </HapticPressable>
-                    <EditBtn
-                      styles={styles}
-                      colors={colors}
-                      onPress={() => router.push({ pathname: "/create", params: { history: h.id } })}
-                    />
+                    <Ionicons name="chevron-forward" size={18} color={colors.muted} />
                   </View>
                 </Swipeable>
               ))}
@@ -218,7 +151,7 @@ export default function Workouts() {
               <View style={styles.blankIcon}>
                 <Ionicons name="barbell-outline" size={28} color={colors.muted} />
               </View>
-              <Text style={styles.blankT}>Nenhum treino finalizado</Text>
+              <Text style={styles.blankT}>Nenhum treino no histórico</Text>
               <Text style={styles.blankS}>Quando você concluir um treino, ele aparece aqui.</Text>
             </View>
           )
@@ -231,13 +164,13 @@ export default function Workouts() {
                 <Ionicons name="add" size={22} color="#fff" />
               </View>
               <View style={styles.grow}>
-                <Text style={styles.createT}>Criar treino</Text>
-                <Text style={styles.createS}>Monte uma ficha com os exercícios que quiser</Text>
+                <Text style={styles.createT}>Nova ficha</Text>
+                <Text style={styles.createS}>Escolha os exercícios e salve para repetir</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.muted} />
             </HapticPressable>
 
-            <Text style={styles.section}>Treinos salvos</Text>
+            <Text style={styles.section}>Minhas fichas</Text>
             {saved.length ? (
               <View style={styles.list}>
                 {saved.map((c) => (
@@ -273,43 +206,11 @@ export default function Workouts() {
                 <View style={styles.blankIcon}>
                   <Ionicons name="bookmark-outline" size={28} color={colors.muted} />
                 </View>
-                <Text style={styles.blankT}>Nenhum treino salvo</Text>
-                <Text style={styles.blankS}>Salve um dia do Meu Plano ou crie uma ficha para ver aqui.</Text>
+                <Text style={styles.blankT}>Nenhuma ficha ainda</Text>
+                <Text style={styles.blankS}>Crie uma ficha ou salve um dia do seu plano.</Text>
               </View>
             )}
           </>
-        ) : null}
-
-        {tab === "plans" ? (
-          state.plan && state.plan.split && state.plan.split.length ? (
-            <View style={styles.list}>
-              {state.plan.split.map((d, i) => (
-                <Swipeable
-                  key={(d.id || d.name || "day") + "-" + i}
-                  overshootRight={false}
-                  renderRightActions={() => <DeleteAction styles={styles} onPress={() => removeDay(d, i)} />}
-                >
-                  <Row
-                    title={d.name}
-                    subtitle={planDaySubtitle(d)}
-                    thumb={<ExerciseThumb exercise={exerciseOf(d.items && d.items[0] && d.items[0].id)} />}
-                    onPress={() => startSplit(d, i)}
-                    right={
-                      <EditBtn
-                        styles={styles}
-                        colors={colors}
-                        onPress={() => router.push({ pathname: "/create", params: { planDay: String(i) } })}
-                      />
-                    }
-                  />
-                </Swipeable>
-              ))}
-              <HapticPressable style={styles.wipe} onPress={removeWholePlan}>
-                <Ionicons name="trash-outline" size={16} color={colors.danger} />
-                <Text style={styles.wipeTxt}>Apagar plano inteiro</Text>
-              </HapticPressable>
-            </View>
-          ) : <Empty>Nenhum plano ainda.</Empty>
         ) : null}
 
         {tab === "programs" ? (
@@ -319,15 +220,8 @@ export default function Workouts() {
                 <Row
                   key={p.id}
                   title={p.name}
-                  subtitle={(p.blurb || "") + " · " + p.days + " dias"}
+                  subtitle={p.days + " dias por semana · " + (p.blurb || "")}
                   onPress={() => router.push("/program/" + p.id)}
-                  right={
-                    <EditBtn
-                      styles={styles}
-                      colors={colors}
-                      onPress={() => router.push({ pathname: "/create", params: { program: p.id } })}
-                    />
-                  }
                 />
               ))}
             </View>
@@ -344,20 +238,13 @@ function styleFactory(c) {
     flex: { flex: 1 },
     pad: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 108 },
     head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 18 },
-    title: { color: c.text, fontSize: 28, fontWeight: "800", letterSpacing: -0.6 },
+    title: { color: c.text, fontSize: 34, fontWeight: "700", letterSpacing: -0.4 },
     fast: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: "transparent" },
     fastTxt: { color: c.text, fontWeight: "700", fontSize: 13 },
-    tabs: { flexDirection: "row", backgroundColor: c.surface, borderRadius: 14, padding: 4, marginBottom: 20, borderWidth: 1, borderColor: "transparent" },
-    tab: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 11, gap: 2 },
-    tabOn: { backgroundColor: c.surface3 },
-    tabTxt: { color: c.muted, fontWeight: "800", fontSize: 10, letterSpacing: 0.2 },
-    tabTxtOn: { color: c.text },
-    tabN: { color: c.muted, fontSize: 11, fontWeight: "700" },
-    tabNOn: { color: c.red },
     create: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.surface, borderRadius: 18, padding: 14, marginBottom: 22, borderWidth: 1, borderColor: "transparent" },
     createIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.red, alignItems: "center", justifyContent: "center" },
     grow: { flex: 1 },
-    createT: { color: c.text, fontWeight: "800", fontSize: 16 },
+    createT: { color: c.text, fontWeight: "700", fontSize: 16 },
     createS: { color: c.muted, fontSize: 12, marginTop: 3, lineHeight: 16 },
     section: { color: c.text, fontSize: 17, fontWeight: "700", letterSpacing: -0.2, marginBottom: 10 },
     list: { gap: 8 },
@@ -368,13 +255,11 @@ function styleFactory(c) {
     pending: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
     pendingTxt: { color: c.amber, fontSize: 11, fontWeight: "700" },
     editBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.surface3, alignItems: "center", justifyContent: "center" },
-    wipe: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 14, marginTop: 8 },
-    wipeTxt: { color: c.red, fontWeight: "800", fontSize: 13 },
     delete: { backgroundColor: c.danger, width: 88, alignItems: "center", justifyContent: "center", borderRadius: 16, marginLeft: 8 },
-    deleteTxt: { color: "#fff", fontWeight: "800", fontSize: 11, marginTop: 4, textTransform: "uppercase" },
+    deleteTxt: { color: "#fff", fontWeight: "700", fontSize: 11, marginTop: 4 },
     blank: { alignItems: "center", paddingVertical: 36, paddingHorizontal: 24 },
     blankIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: c.surface, alignItems: "center", justifyContent: "center", marginBottom: 14, borderWidth: 1, borderColor: "transparent" },
-    blankT: { color: c.text, fontWeight: "800", fontSize: 17 },
+    blankT: { color: c.text, fontWeight: "700", fontSize: 17 },
     blankS: { color: c.muted, fontSize: 13, lineHeight: 19, textAlign: "center", marginTop: 6, maxWidth: 260 }
   };
 }

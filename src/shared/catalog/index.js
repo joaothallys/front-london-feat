@@ -115,10 +115,26 @@ import { MUSCLE_ART } from "../domain/muscle-art.js";
     return ["barra", "halteres", "polia", "maquina", "smith", "peso-corporal"].indexOf(ex.eq) >= 0;
   }
 
+  // Os básicos abrem os programas; o resto completa na ordem do catálogo.
+  const CLASSICS = [
+    "supino-reto-barra", "supino-inclinado-halteres", "crucifixo-polia-alta",
+    "puxada-frontal-barra", "remada-curvada-barra", "remada-baixa-cabo",
+    "desenvolvimento-sentado-halteres", "elevacao-lateral-halteres", "crucifixo-inverso-maquina",
+    "agachamento-livre-barra", "leg-press-45", "cadeira-extensora",
+    "stiff-barra", "mesa-flexora", "cadeira-flexora",
+    "hip-thrust-barra", "panturrilha-pe", "rosca-direta-barra-reta", "rosca-martelo-halteres",
+    "triceps-polia-corda", "triceps-testa-halteres"
+  ];
+
+  function classicRank(ex) {
+    const i = CLASSICS.indexOf(ex.id);
+    return i < 0 ? CLASSICS.length : i;
+  }
+
   function pick(muscle, n, used) {
     const pool = data.exercises.filter(function (e) {
-      return e.muscle === muscle && isGym(e) && !used[e.id];
-    });
+      return e.muscle === muscle && isGym(e) && !used[e.id] && e.level !== "avancado";
+    }).sort(function (a, b) { return classicRank(a) - classicRank(b) || (b.popularity || 0) - (a.popularity || 0); });
     const chosen = pool.slice(0, n);
     chosen.forEach(function (e) { used[e.id] = true; });
     return chosen.map(function (e) {
@@ -135,7 +151,7 @@ import { MUSCLE_ART } from "../domain/muscle-art.js";
         goal: "hipertrofia",
         level: "intermediario",
         days: 4,
-        blurb: "Volume alto com os exercícios sincronizados da ExerciseDB.",
+        blurb: "Volume alto, com cada grupo muscular em um dia.",
         daysDef: [
           { name: "A · Peito e tríceps", focus: ["peito", "triceps"], picks: [["peito", 4], ["triceps", 2]] },
           { name: "B · Costas e bíceps", focus: ["costas", "biceps"], picks: [["costas", 4], ["biceps", 2]] },
@@ -149,7 +165,7 @@ import { MUSCLE_ART } from "../domain/muscle-art.js";
         goal: "forca",
         level: "avancado",
         days: 3,
-        blurb: "Básicos pesados montados a partir do catálogo.",
+        blurb: "Exercícios básicos, com carga alta e descanso longo.",
         daysDef: [
           { name: "A · Empurrar", focus: ["peito", "ombros", "triceps"], picks: [["peito", 2], ["ombros", 1], ["triceps", 1]] },
           { name: "B · Puxar", focus: ["costas", "biceps"], picks: [["costas", 3], ["biceps", 1]] },
@@ -162,13 +178,13 @@ import { MUSCLE_ART } from "../domain/muscle-art.js";
         goal: "emagrecimento",
         level: "iniciante",
         days: 5,
-        blurb: "Densidade alta, descansos curtos.",
+        blurb: "Corpo todo na semana, com descansos curtos.",
         daysDef: [
-          { name: "A · Full body", focus: ["peito", "costas", "quadriceps"], picks: [["peito", 1], ["costas", 1], ["quadriceps", 1], ["cardio", 1]] },
-          { name: "B · Posterior e core", focus: ["posterior", "abdomen"], picks: [["posterior", 2], ["abdomen", 2]] },
+          { name: "A · Corpo todo", focus: ["peito", "costas", "quadriceps"], picks: [["peito", 1], ["costas", 1], ["quadriceps", 1], ["abdomen", 1]] },
+          { name: "B · Posterior e abdômen", focus: ["posterior", "abdomen"], picks: [["posterior", 2], ["abdomen", 2]] },
           { name: "C · Superiores", focus: ["ombros", "peito", "costas"], picks: [["peito", 1], ["costas", 1], ["ombros", 1], ["triceps", 1]] },
           { name: "D · Pernas", focus: ["quadriceps", "gluteos"], picks: [["quadriceps", 2], ["gluteos", 1], ["panturrilha", 1]] },
-          { name: "E · Core e cardio", focus: ["abdomen", "cardio"], picks: [["abdomen", 2], ["cardio", 2]] }
+          { name: "E · Abdômen", focus: ["abdomen", "obliquos"], picks: [["abdomen", 3], ["obliquos", 2]] }
         ]
       },
       {
@@ -177,28 +193,28 @@ import { MUSCLE_ART } from "../domain/muscle-art.js";
         goal: "definicao",
         level: "intermediario",
         days: 4,
-        blurb: "Hipertrofia com densidade e abdômen.",
+        blurb: "Volume de hipertrofia com abdômen na semana.",
         daysDef: [
-          { name: "A · Push", focus: ["peito", "ombros", "triceps"], picks: [["peito", 2], ["ombros", 2], ["triceps", 1]] },
-          { name: "B · Pull", focus: ["costas", "biceps"], picks: [["costas", 3], ["biceps", 2]] },
-          { name: "C · Legs", focus: ["quadriceps", "posterior"], picks: [["quadriceps", 2], ["posterior", 2], ["gluteos", 1]] },
-          { name: "D · Upper pump", focus: ["peito", "costas"], picks: [["peito", 2], ["costas", 2], ["abdomen", 1]] }
+          { name: "A · Empurrar", focus: ["peito", "ombros", "triceps"], picks: [["peito", 2], ["ombros", 2], ["triceps", 1]] },
+          { name: "B · Puxar", focus: ["costas", "biceps"], picks: [["costas", 3], ["biceps", 2]] },
+          { name: "C · Pernas", focus: ["quadriceps", "posterior"], picks: [["quadriceps", 2], ["posterior", 2], ["gluteos", 1]] },
+          { name: "D · Superiores", focus: ["peito", "costas"], picks: [["peito", 2], ["costas", 2], ["abdomen", 1]] }
         ]
       },
       {
         id: "ppl",
-        name: "Push Pull Legs",
+        name: "Empurra, puxa e pernas",
         goal: "hipertrofia",
         level: "intermediario",
         days: 6,
-        blurb: "Empurra, puxa e pernas duas vezes na semana.",
+        blurb: "Cada grupo treinado duas vezes na semana.",
         daysDef: [
-          { name: "Push 1", focus: ["peito", "ombros", "triceps"], picks: [["peito", 2], ["ombros", 2], ["triceps", 1]] },
-          { name: "Pull 1", focus: ["costas", "biceps"], picks: [["costas", 3], ["biceps", 2]] },
-          { name: "Legs 1", focus: ["quadriceps", "posterior"], picks: [["quadriceps", 2], ["posterior", 2]] },
-          { name: "Push 2", focus: ["peito", "ombros", "triceps"], picks: [["peito", 2], ["ombros", 2], ["triceps", 1]] },
-          { name: "Pull 2", focus: ["costas", "biceps"], picks: [["costas", 3], ["biceps", 1]] },
-          { name: "Legs 2", focus: ["gluteos", "quadriceps"], picks: [["quadriceps", 2], ["gluteos", 2]] }
+          { name: "Empurrar 1", focus: ["peito", "ombros", "triceps"], picks: [["peito", 2], ["ombros", 2], ["triceps", 1]] },
+          { name: "Puxar 1", focus: ["costas", "biceps"], picks: [["costas", 3], ["biceps", 2]] },
+          { name: "Pernas 1", focus: ["quadriceps", "posterior"], picks: [["quadriceps", 2], ["posterior", 2]] },
+          { name: "Empurrar 2", focus: ["peito", "ombros", "triceps"], picks: [["peito", 2], ["ombros", 2], ["triceps", 1]] },
+          { name: "Puxar 2", focus: ["costas", "biceps"], picks: [["costas", 3], ["biceps", 1]] },
+          { name: "Pernas 2", focus: ["gluteos", "quadriceps"], picks: [["quadriceps", 2], ["gluteos", 2]] }
         ]
       },
       {
@@ -207,7 +223,7 @@ import { MUSCLE_ART } from "../domain/muscle-art.js";
         goal: "hipertrofia",
         level: "iniciante",
         days: 3,
-        blurb: "A, B e C — simples de seguir na academia.",
+        blurb: "Três treinos por semana, fáceis de seguir.",
         daysDef: [
           { name: "A · Peito, ombro e tríceps", focus: ["peito", "ombros", "triceps"], picks: [["peito", 2], ["ombros", 2], ["triceps", 1]] },
           { name: "B · Costas e bíceps", focus: ["costas", "biceps"], picks: [["costas", 3], ["biceps", 2]] },
@@ -275,6 +291,7 @@ import { MUSCLE_ART } from "../domain/muscle-art.js";
   }
 
 data.applyCatalog = applyCatalog;
+data.buildPrograms = buildPrograms;
 data.mergeCatalog = function (rows) {
   (rows || []).forEach(function (row) {
     const ex = toApp(row);

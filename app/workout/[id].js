@@ -41,6 +41,7 @@ export default function SavedWorkout() {
         right={
           <HapticPressable
             style={styles.editBtn}
+            accessibilityLabel="Editar ficha"
             onPress={() => router.push({ pathname: "/create", params: { id: workout.id } })}
           >
             <Ionicons name="pencil-outline" size={18} color={colors.text} />
@@ -58,7 +59,7 @@ export default function SavedWorkout() {
             <View style={styles.grow}>
               <Text style={styles.name}>{(e && e.name) || it.id}</Text>
               <Text style={styles.detail}>
-                {(it.sets || 3) + " sets  ·  " + (it.reps || 12) + " reps  ·  " + (it.kg || 0) + " kg"}
+                {(it.sets || 3) + " × " + (it.reps || 12) + (Number(it.kg) ? " · " + String(it.kg).replace(".", ",") + " kg" : " · sem carga")}
               </Text>
             </View>
           </View>
@@ -79,13 +80,11 @@ function styleFactory(c) {
       backgroundColor: c.surface,
       borderRadius: 16,
       padding: 12,
-      marginBottom: 10,
-      borderWidth: 1,
-      borderColor: c.line
+      marginBottom: 10
     },
     grow: { flex: 1 },
-    name: { color: c.text, fontWeight: "800", fontSize: 15 },
+    name: { color: c.text, fontWeight: "700", fontSize: 15 },
     detail: { color: c.muted, marginTop: 4, fontSize: 13 },
-    editBtn: { width: 40, height: 40, borderRadius: 12, backgroundColor: c.surface, alignItems: "center", justifyContent: "center" }
+    editBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface, alignItems: "center", justifyContent: "center" }
   };
 }

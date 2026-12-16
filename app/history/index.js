@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 import { Empty, Row, Screen, TopBar } from "../../src/components/ui.js";
 import { api, unwrap } from "@shared/api/client.js";
 import { SessionService } from "@shared/services/account/SessionService.js";
+import { store } from "@shared/store/local-store.js";
 import { useFocusEffect, router } from "expo-router";
 
 function fmtDate(iso) {
@@ -19,7 +20,7 @@ function asList(value) {
 }
 
 export default function History() {
-  const [list, setList] = useState([]);
+  const [list, setList] = useState(() => store.get().history || []);
 
   const load = useCallback(async () => {
     if (!SessionService.hasToken()) return;
@@ -39,7 +40,7 @@ export default function History() {
           key={h.id}
           title={h.name}
           subtitle={fmtDate(h.date) + " · " + (h.duration || 0) + " min · " + Math.round(h.volume || 0) + " kg"}
-          onPress={() => router.push("/history/" + h.id)}
+          onPress={() => router.push("/history/" + encodeURIComponent(h.id))}
         />
       )) : <Empty>Nenhum treino concluído.</Empty>}
     </Screen>

@@ -82,7 +82,10 @@ export default function AddExercise() {
   }
 
   function toggle(ex) {
-    setPicked((prev) => Object.assign({}, prev, { [ex.id]: !prev[ex.id] }));
+    // Substituir troca um exercício por um; a seleção múltipla só vale ao adicionar.
+    setPicked((prev) => (replaceIndex != null
+      ? { [ex.id]: !prev[ex.id] }
+      : Object.assign({}, prev, { [ex.id]: !prev[ex.id] })));
   }
 
   function confirm() {
@@ -117,10 +120,10 @@ export default function AddExercise() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.top}>
-        <HapticPressable style={styles.back} onPress={() => (muscle ? setMuscle("") : router.back())}>
+        <HapticPressable style={styles.back} onPress={() => (muscle ? setMuscle("") : router.back())} accessibilityLabel="Voltar">
           <Ionicons name="chevron-back" size={22} color={colors.text} />
         </HapticPressable>
-        <Text style={styles.title}>Adicionar exercício</Text>
+        <Text style={styles.title}>{replaceIndex != null ? "Substituir exercício" : "Adicionar exercícios"}</Text>
       </View>
 
       <View style={styles.search}>
@@ -131,6 +134,9 @@ export default function AddExercise() {
           placeholder="Buscar exercícios"
           placeholderTextColor={colors.muted}
           style={styles.input}
+          autoCapitalize="none"
+          autoCorrect={false}
+          clearButtonMode="while-editing"
         />
       </View>
 
@@ -171,7 +177,6 @@ export default function AddExercise() {
             loading ? null : (
               <View style={styles.countRow}>
                 <Text style={styles.count}>{list.length} exercício{list.length === 1 ? "" : "s"}</Text>
-                <Text style={styles.sort}>Ordenado por Popularidade</Text>
               </View>
             )
           }
@@ -186,7 +191,7 @@ export default function AddExercise() {
 
       {selected.length ? (
         <HapticPressable style={styles.cta} onPress={confirm}>
-          <Text style={styles.ctaTxt}>Adicionar ({selected.length})</Text>
+          <Text style={styles.ctaTxt}>{replaceIndex != null ? "Substituir" : "Adicionar " + selected.length + (selected.length === 1 ? " exercício" : " exercícios")}</Text>
         </HapticPressable>
       ) : null}
 
@@ -206,18 +211,17 @@ function styleFactory(c) {
   safe: { flex: 1, backgroundColor: c.bg },
   top: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, marginBottom: 8 },
   back: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface, alignItems: "center", justifyContent: "center" },
-  title: { flex: 1, textAlign: "center", color: c.text, fontSize: 18, fontWeight: "800", marginRight: 40 },
+  title: { flex: 1, textAlign: "center", color: c.text, fontSize: 18, fontWeight: "700", marginRight: 40 },
   search: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, backgroundColor: c.surface, borderRadius: 14, paddingHorizontal: 12, height: 44 },
   input: { flex: 1, color: c.text, fontSize: 16 },
-  tabs: { flexDirection: "row", margin: 16, backgroundColor: c.surface, borderRadius: 999, padding: 4 },
-  tab: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 999 },
+  tabs: { flexDirection: "row", margin: 16, backgroundColor: c.surface, borderRadius: 12, padding: 3 },
+  tab: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 10 },
   tabOn: { backgroundColor: c.surface3 },
-  tabTxt: { color: c.muted, fontWeight: "800", fontSize: 11, letterSpacing: 0.4, textTransform: "uppercase" },
+  tabTxt: { color: c.muted, fontWeight: "600", fontSize: 13 },
   tabTxtOn: { color: c.text },
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   countRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 8 },
   count: { color: c.muted, fontSize: 12 },
-  sort: { color: c.muted, fontSize: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
   muscleRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
   exName: { flex: 1, color: c.text, fontSize: 16, fontWeight: "700" },

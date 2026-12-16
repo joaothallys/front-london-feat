@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { HapticPressable } from "../src/components/HapticPressable.js";
 import { Button, Field } from "../src/components/ui.js";
 import { isValidName, maskName } from "@shared/domain/masks.js";
 import { useAppState } from "../src/state/AppState.js";
@@ -16,17 +18,17 @@ const GOALS = [
 const LEVELS = [
   ["iniciante", "Iniciante", "Até 6 meses de academia"],
   ["intermediario", "Intermediário", "Já treina com consistência"],
-  ["avancado", "Avançado", "Periodização e cargas altas"]
+  ["avancado", "Avançado", "Anos de treino e cargas altas"]
 ];
 const GENDERS = [
-  ["homem", "Homem", "Masculino"],
-  ["mulher", "Mulher", "Feminino"]
+  ["homem", "Homem", "Ilustrações com corpo masculino"],
+  ["mulher", "Mulher", "Ilustrações com corpo feminino"]
 ];
 const DAYS = [
-  [3, "3 dias", "ABC clássico"],
-  [4, "4 dias", "Upper / lower ou ABCD"],
+  [3, "3 dias", "Um bom começo"],
+  [4, "4 dias", "Equilíbrio entre treino e descanso"],
   [5, "5 dias", "Mais volume na semana"],
-  [6, "6 dias", "Push Pull Legs"]
+  [6, "6 dias", "Cada grupo duas vezes na semana"]
 ];
 
 export default function Onboarding() {
@@ -54,14 +56,23 @@ export default function Onboarding() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <View style={styles.header}>
-        <View style={styles.dots}>
-          {[0, 1, 2, 3, 4].map((i) => <View key={i} style={[styles.dot, i <= step && styles.dotOn]} />)}
+        <HapticPressable
+          style={[styles.back, !step && styles.backOff]}
+          disabled={!step}
+          onPress={() => setStep(step - 1)}
+          accessibilityLabel="Voltar"
+        >
+          <Ionicons name="chevron-back" size={22} color={colors.text} />
+        </HapticPressable>
+        <View style={styles.track} accessibilityLabel={"Passo " + (step + 1) + " de 5"}>
+          <View style={[styles.trackFill, { width: ((step + 1) / 5) * 100 + "%" }]} />
         </View>
-        <Text style={styles.kicker}>Plano com IA</Text>
+        <View style={styles.back} />
       </View>
 
-      <View style={styles.mid}>
+      <ScrollView style={styles.flex} contentContainerStyle={styles.mid} keyboardShouldPersistTaps="handled">
         {step === 0 ? (
           <>
             <Text style={styles.question}>Como podemos te chamar?</Text>
@@ -70,7 +81,7 @@ export default function Onboarding() {
         ) : null}
         {step === 1 ? (
           <>
-            <Text style={styles.question}>Você é homem ou mulher?</Text>
+            <Text style={styles.question}>Qual é o seu sexo?</Text>
             {GENDERS.map(([v, t, d]) => (
               <Choice key={v} title={t} desc={d} on={gender === v} onPress={() => setGender(v)} />
             ))}
@@ -100,16 +111,17 @@ export default function Onboarding() {
             ))}
           </>
         ) : null}
-      </View>
+      </ScrollView>
 
       <View style={styles.footer}>
+        {step === 4 ? <Text style={styles.note}>O plano é montado com IA a partir destas respostas. Você pode mudar tudo depois.</Text> : null}
         <Button
-          label={step === 4 ? "Gerar meu plano" : "Continuar"}
+          label={step === 4 ? "Montar meu plano" : "Continuar"}
           disabled={(step === 0 && !isValidName(name)) || (step === 1 && !gender)}
           onPress={() => (step < 4 ? setStep(step + 1) : finish())}
         />
-        {step ? <Button ghost label="Voltar" onPress={() => setStep(step - 1)} /> : null}
       </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -118,7 +130,7 @@ function Choice({ title, desc, on, onPress }) {
   const { colors } = useTheme();
   const styles = useStyles(styleFactory);
   return (
-    <Pressable onPress={onPress} style={[styles.choice, on && styles.choiceOn]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[styles.choice, on && styles.choiceOn]}>
       <Text style={styles.choiceT}>{title}</Text>
       <Text style={styles.choiceD}>{desc}</Text>
     </Pressable>
@@ -128,25 +140,26 @@ function Choice({ title, desc, on, onPress }) {
 function styleFactory(c) {
   return {
   safe: { flex: 1, backgroundColor: c.bg, paddingHorizontal: 20 },
-  header: { paddingTop: 12, alignItems: "center" },
-  dots: { flexDirection: "row", gap: 6, marginBottom: 18 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.line },
-  dotOn: { backgroundColor: c.red },
-  kicker: { color: c.red, fontSize: 12, fontWeight: "700", letterSpacing: 1.4, textTransform: "uppercase" },
-  mid: { flex: 1, justifyContent: "center", paddingVertical: 24 },
+  flex: { flex: 1 },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, paddingTop: 8 },
+  back: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  backOff: { opacity: 0 },
+  track: { flex: 1, height: 4, borderRadius: 2, backgroundColor: c.surface3, overflow: "hidden" },
+  trackFill: { height: 4, borderRadius: 2, backgroundColor: c.accent },
+  note: { color: c.muted, fontSize: 13, lineHeight: 18, textAlign: "center", marginBottom: 4 },
+  mid: { paddingTop: 28, paddingBottom: 24 },
   question: {
     color: c.text,
-    fontSize: 26,
-    fontWeight: "800",
-    letterSpacing: 0.4,
-    textAlign: "center",
-    marginBottom: 28,
+    fontSize: 28,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+    marginBottom: 24,
     lineHeight: 34
   },
   footer: { paddingBottom: 8 },
   choice: { backgroundColor: c.surface, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: "transparent", marginBottom: 10 },
   choiceOn: { borderColor: c.red, backgroundColor: c.redSoft },
-  choiceT: { color: c.text, fontWeight: "800", fontSize: 16 },
+  choiceT: { color: c.text, fontWeight: "600", fontSize: 17 },
   choiceD: { color: c.muted, marginTop: 4 }
 };
 }

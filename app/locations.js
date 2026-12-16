@@ -43,8 +43,8 @@ export default function Locations() {
 
   return (
     <Screen>
-      <TopBar title="Locais" back stacked />
-      <Text style={styles.lead}>A London Fit já está homologada no app. Você pode treinar por conta ou marcar que é aluno de lá.</Text>
+      <TopBar title="Locais de treino" back />
+      <Text style={styles.lead}>Toque no lugar onde você treina hoje.</Text>
       {list.map((l) => {
         const on = state.activeLocationId === l.id;
         const n = (l.equipment || []).length;
@@ -52,9 +52,9 @@ export default function Locations() {
         return (
           <Card key={l.id} onPress={() => activate(l.id)} style={on ? styles.cardOn : null}>
             <View style={styles.locTop}>
-              <Text style={styles.type}>{partner ? "Homologada" : typeLabel(l.type)}</Text>
+              <Text style={styles.type}>{partner ? "Academia parceira" : typeLabel(l.type)}</Text>
               <View style={[styles.badge, on && styles.badgeOn]}>
-                <Text style={[styles.badgeTxt, on && styles.badgeTxtOn]}>{on ? "Em uso" : "Usar"}</Text>
+                <Text style={[styles.badgeTxt, on && styles.badgeTxtOn]}>{on ? "Em uso" : "Usar este"}</Text>
               </View>
             </View>
             <Text style={styles.name}>{l.name}</Text>
@@ -73,14 +73,14 @@ export default function Locations() {
 function styleFactory(c) {
   return {
     lead: { color: c.muted, fontSize: 14, lineHeight: 21, marginBottom: 16 },
-    cardOn: { borderColor: c.red, backgroundColor: c.redSoft },
+    cardOn: { backgroundColor: c.redSoft },
     locTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
-    type: { color: c.red, fontSize: 12, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase" },
+    type: { color: c.muted, fontSize: 13, fontWeight: "700" },
     badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: c.surface2, borderWidth: 1, borderColor: "transparent" },
     badgeOn: { backgroundColor: c.red, borderColor: c.red },
     badgeTxt: { color: c.muted2, fontSize: 11, fontWeight: "700" },
     badgeTxtOn: { color: "#ffffff" },
-    name: { color: c.text, fontSize: 20, fontWeight: "800" },
+    name: { color: c.text, fontSize: 20, fontWeight: "700" },
     meta: { color: c.muted, fontSize: 13, marginTop: 4 },
     actions: { marginTop: 8, gap: 4 }
   };

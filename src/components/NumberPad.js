@@ -38,7 +38,7 @@ export function NumberDoneBar() {
         alignItems: "flex-end"
       }}>
         <HapticPressable onPress={() => Keyboard.dismiss()}>
-          <Text style={{ color: colors.red, fontWeight: "800", fontSize: 16 }}>Pronto</Text>
+          <Text style={{ color: colors.red, fontWeight: "700", fontSize: 16 }}>Pronto</Text>
         </HapticPressable>
       </View>
     </InputAccessoryView>
@@ -151,11 +151,10 @@ function styleFactory(c) {
       fontWeight: "700",
       fontSize: 11,
       letterSpacing: 0.6,
-      textTransform: "uppercase",
       marginBottom: 6,
       textAlign: "center"
     },
     fieldLblOn: { color: c.red },
-    fieldVal: { color: c.text, fontWeight: "800", fontSize: 32, textAlign: "center" }
+    fieldVal: { color: c.text, fontWeight: "700", fontSize: 32, textAlign: "center" }
   };
 }
