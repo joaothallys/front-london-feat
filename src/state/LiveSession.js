@@ -19,7 +19,7 @@ const Ctx = createContext(null);
 function buildItems(items, restDefault) {
   return items.filter((it) => exerciseOf(it.id)).map((it) => {
     const e = exerciseOf(it.id);
-    const kg = Number(it.kg || e.kg) || 0;
+    const kg = Number(it.kg ?? e.kg) || 0;
     const reps = Number(it.reps || e.reps) || 10;
     const count = Math.max(1, Number(it.sets || e.sets) || 3);
     const sets = [];

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Alert, Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Alert, Platform, ScrollView, Text, View } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -11,7 +11,8 @@ import { isAuthCanceled, isExistingSocialAccount, passwordAuthMessage, socialAut
 import { isValidEmail, isValidName, isValidPhone, maskEmail, maskName, maskPhone } from "@shared/domain/masks.js";
 import { applyGymChoice, LONDON_FIT_ID } from "@shared/domain/locations.js";
 import { store } from "@shared/store/local-store.js";
-import { Button, Field } from "../src/components/ui.js";
+import { LogoMark } from "../src/components/Logo.js";
+import { Button, Field, Segmented } from "../src/components/ui.js";
 import { HapticPressable } from "../src/components/HapticPressable.js";
 import { useAppState } from "../src/state/AppState.js";
 import { useStyles, useTheme } from "../src/theme.js";
@@ -182,28 +183,25 @@ export default function Login() {
         automaticallyAdjustKeyboardInsets
       >
           <View style={styles.center}>
-            <Image source={require("../assets/logo.png")} style={styles.logo} />
+            <View style={styles.logo}><LogoMark width={84} /></View>
             <Text style={styles.h}>{isReg ? "Criar conta" : "Entrar"}</Text>
-            <Text style={styles.muted}>{isReg ? "Cadastre-se no LumenFit" : "Use o e-mail e a senha da sua conta"}</Text>
+            <Text style={styles.muted}>{isReg ? "Leva menos de um minuto" : "Bom ter você de volta"}</Text>
           </View>
 
-          <View style={styles.tabs}>
-            <Pressable style={[styles.tab, !isReg && styles.tabOn]} onPress={() => { setMode("login"); setError(""); }}>
-              <Text style={[styles.tabTxt, !isReg && styles.tabTxtOn]}>Entrar</Text>
-            </Pressable>
-            <Pressable style={[styles.tab, isReg && styles.tabOn]} onPress={() => { setMode("register"); setError(""); }}>
-              <Text style={[styles.tabTxt, isReg && styles.tabTxtOn]}>Criar conta</Text>
-            </Pressable>
-          </View>
+          <Segmented
+            options={[["login", "Entrar"], ["register", "Criar conta"]]}
+            value={mode}
+            onChange={(next) => { setMode(next); setError(""); }}
+          />
 
           {isReg ? <Field label="Nome" value={name} onChangeText={(v) => setName(maskName(v))} autoCapitalize="words" placeholder="Seu nome" /> : null}
           <Field label="E-mail" value={email} onChangeText={(v) => setEmail(isReg ? maskEmail(v) : v)} keyboardType="email-address" placeholder="seu@email.com" autoComplete="email" autoCorrect={false} />
-          <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry placeholder={isReg ? "Mínimo 6 caracteres" : "Sua senha"} autoComplete={isReg ? "new-password" : "password"} />
-          {isReg ? <Field label="Telefone" value={phone} onChangeText={(v) => setPhone(maskPhone(v))} keyboardType="phone-pad" placeholder="(11) 99999-9999" /> : null}
+          <Field label="Senha" value={password} onChangeText={setPassword} secureTextEntry placeholder={isReg ? "Mínimo 6 caracteres" : "Sua senha"} autoComplete={isReg ? "new-password" : "password"} returnKeyType={isReg ? "next" : "go"} onSubmitEditing={isReg ? undefined : submit} />
+          {isReg ? <Field label="Telefone (opcional)" value={phone} onChangeText={(v) => setPhone(maskPhone(v))} keyboardType="phone-pad" placeholder="(11) 99999-9999" /> : null}
           {isReg ? (
             <View style={styles.gymBlock}>
               <Text style={styles.gymLabel}>Academia</Text>
-              <Text style={styles.gymHint}>Opcional. Você pode entrar sem vincular, ou dizer que é aluno da London Fit.</Text>
+              <Text style={styles.gymHint}>Opcional. Dá para mudar depois em Locais de treino.</Text>
               <View style={styles.gymRow}>
                 <HapticPressable
                   style={[styles.gymCard, !gymId && styles.gymCardOn]}
@@ -216,15 +214,14 @@ export default function Login() {
                   style={[styles.gymCard, gymId === LONDON_FIT_ID && styles.gymCardOn]}
                   onPress={() => setGymId(LONDON_FIT_ID)}
                 >
-                  <Text style={styles.gymTag}>Homologada</Text>
                   <Text style={[styles.gymTitle, gymId === LONDON_FIT_ID && styles.gymTitleOn]}>London Fit</Text>
-                  <Text style={styles.gymSub}>Sou aluno de lá</Text>
+                  <Text style={styles.gymSub}>Treino nesta academia</Text>
                 </HapticPressable>
               </View>
             </View>
           ) : null}
           {error ? <Text style={styles.err}>{error}</Text> : null}
-          <Button label={busy === "email" ? "Aguarde..." : (isReg ? "Cadastrar" : "Entrar")} onPress={submit} disabled={locked} />
+          <Button label={busy === "email" ? "Aguarde…" : (isReg ? "Criar conta" : "Entrar")} onPress={submit} disabled={locked} />
 
           <View style={styles.divider}>
             <View style={styles.dividerLine} />
@@ -232,36 +229,30 @@ export default function Login() {
             <View style={styles.dividerLine} />
           </View>
 
-          <Text style={styles.socialHint}>
-            {showApple
-              ? "No iPhone você pode entrar com Google ou com a Apple."
-              : "Entre também com a sua conta Google."}
-          </Text>
-
-          <View style={[styles.socialRow, !showApple && styles.socialStack]}>
+          <View style={[styles.socialStack]}>
             <HapticPressable
-              style={[styles.social, styles.google, showApple ? styles.socialHalf : styles.socialFull, (locked || !google.ready) && styles.socialOff]}
+              style={[styles.social, styles.google, styles.socialFull, (locked || !google.ready) && styles.socialOff]}
               disabled={locked || !google.ready}
               onPress={onGoogle}
             >
-              <Ionicons name="logo-google" size={15} color="#1f1f1f" />
-              <Text style={styles.googleTxt}>{busy === "google" ? "Aguarde..." : "Google"}</Text>
+              <Ionicons name="logo-google" size={18} color="#1f1f1f" />
+              <Text style={styles.googleTxt}>{busy === "google" ? "Aguarde…" : "Continuar com Google"}</Text>
             </HapticPressable>
 
             {showApple ? (
               <HapticPressable
                 style={[
                   styles.social,
-                  styles.socialHalf,
+                  styles.socialFull,
                   scheme === "light" ? styles.appleLight : styles.appleDark,
                   locked && styles.socialOff
                 ]}
                 disabled={locked}
                 onPress={onApple}
               >
-                <Ionicons name="logo-apple" size={16} color={scheme === "light" ? "#ffffff" : "#1f1f1f"} />
+                <Ionicons name="logo-apple" size={20} color={scheme === "light" ? "#ffffff" : "#1f1f1f"} />
                 <Text style={scheme === "light" ? styles.appleTxtLight : styles.appleTxtDark}>
-                  {busy === "apple" ? "Aguarde..." : "Apple"}
+                  {busy === "apple" ? "Aguarde…" : "Continuar com a Apple"}
                 </Text>
               </HapticPressable>
             ) : null}
@@ -284,41 +275,32 @@ function styleFactory(c) {
   flex: { flex: 1 },
   scroll: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 24 },
   center: { alignItems: "center", marginTop: 8, marginBottom: 20 },
-  logo: { width: 96, height: 96, borderRadius: 48, marginBottom: 12 },
-  h: { color: c.text, fontSize: 26, fontWeight: "800" },
+  logo: { marginBottom: 20, marginTop: 12 },
+  h: { color: c.text, fontSize: 26, fontWeight: "700" },
   muted: { color: c.muted, marginTop: 6, textAlign: "center" },
-  tabs: { flexDirection: "row", gap: 8, marginBottom: 16 },
-  tab: { flex: 1, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: "transparent", backgroundColor: c.surface, alignItems: "center" },
-  tabOn: { backgroundColor: c.redSoft, borderColor: c.red },
-  tabTxt: { color: c.muted, fontWeight: "700", fontSize: 15 },
-  tabTxtOn: { color: c.text },
-  err: { color: c.red, marginBottom: 10, fontSize: 13 },
+  err: { color: c.danger, marginBottom: 10, fontSize: 13 },
   gymBlock: { marginBottom: 14 },
   gymLabel: { color: c.muted, fontSize: 12, fontWeight: "600", marginBottom: 6 },
   gymHint: { color: c.muted, fontSize: 12, lineHeight: 17, marginBottom: 10 },
   gymRow: { flexDirection: "row", gap: 8 },
   gymCard: { flex: 1, backgroundColor: c.surface, borderWidth: 1, borderColor: "transparent", borderRadius: 14, padding: 12 },
   gymCardOn: { borderColor: c.red, backgroundColor: c.redSoft },
-  gymTag: { color: c.red, fontSize: 10, fontWeight: "800", letterSpacing: 0.6, textTransform: "uppercase", marginBottom: 4 },
-  gymTitle: { color: c.text, fontWeight: "800", fontSize: 15 },
+  gymTitle: { color: c.text, fontWeight: "700", fontSize: 15 },
   gymTitleOn: { color: c.text },
   gymSub: { color: c.muted, fontSize: 12, marginTop: 4, lineHeight: 16 },
   divider: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 18, marginBottom: 8 },
   dividerLine: { flex: 1, height: 1, backgroundColor: c.line },
-  dividerTxt: { color: c.muted, fontSize: 12, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase" },
-  socialHint: { color: c.muted, fontSize: 13, textAlign: "center", lineHeight: 18, marginBottom: 10 },
-  socialRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  socialStack: { flexDirection: "column" },
-  social: { height: 40, borderRadius: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
-  socialHalf: { flex: 1 },
+  dividerTxt: { color: c.muted, fontSize: 12, fontWeight: "700" },
+  socialStack: { gap: 10, marginTop: 8 },
+  social: { height: 52, borderRadius: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
   socialFull: { alignSelf: "stretch" },
   socialOff: { opacity: 0.5 },
   google: { backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#ffffff" },
-  googleTxt: { color: "#1f1f1f", fontWeight: "700", fontSize: 13 },
+  googleTxt: { color: "#1f1f1f", fontWeight: "600", fontSize: 16 },
   appleDark: { backgroundColor: "#ffffff" },
   appleLight: { backgroundColor: "#000000" },
-  appleTxtDark: { color: "#1f1f1f", fontWeight: "700", fontSize: 13 },
-  appleTxtLight: { color: "#ffffff", fontWeight: "700", fontSize: 13 },
+  appleTxtDark: { color: "#1f1f1f", fontWeight: "600", fontSize: 16 },
+  appleTxtLight: { color: "#ffffff", fontWeight: "600", fontSize: 16 },
   toastWrap: { position: "absolute", left: 16, right: 16, bottom: 28, alignItems: "center" },
   toast: { backgroundColor: c.surface3, borderWidth: 1, borderColor: "transparent", borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, maxWidth: 360 },
   toastTxt: { color: c.text, fontWeight: "700", fontSize: 14, textAlign: "center" }

@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Linking, Platform, ScrollView, Share, Text, View, useWindowDimensions } from "react-native";
-import RNShare from "react-native-share";
+import { Alert, Linking, NativeModules, Platform, ScrollView, Share, Text, TurboModuleRegistry, View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
@@ -26,6 +25,19 @@ import { useStyles, useTheme } from "../src/theme.js";
 function cancelled(err) {
   const msg = String((err && err.message) || "");
   return msg.indexOf("User did not share") >= 0 || msg.indexOf("cancel") >= 0;
+}
+
+// O react-native-share exige o módulo nativo já no import. Num binário antigo
+// (dev client ou build feito antes da lib entrar) isso derrubaria a tela toda,
+// então só carregamos a lib quando o módulo existe; senão fica a folha do iOS.
+function nativeShare() {
+  const present = TurboModuleRegistry.get("RNShare") || NativeModules.RNShare;
+  if (!present) return null;
+  try {
+    return require("react-native-share").default;
+  } catch (err) {
+    return null;
+  }
 }
 
 function one(value) {
@@ -161,7 +173,7 @@ export default function Summary() {
 
   function shareText(link) {
     const parts = [
-      "Treino concluído no LumenFit 💪",
+      "Treino concluído no LumenFit",
       stats ? stats.name + " · " + fmtDuration(stats.duration) + " · " + fmtInt(stats.volume) + " kg" : "",
       link ? "Veja o treino completo: " + link : "Baixe o app: " + resolveStoreUrl()
     ];
@@ -212,7 +224,8 @@ export default function Summary() {
   // extensão do Instagram na folha do iOS não consegue abrir o app sozinha
   // (escolher Stories/Reels ali não faz nada), por isso ela fica só de reserva.
   const postStory = () => run("story", async (uri) => {
-    if (Platform.OS === "ios" && FACEBOOK_APP_ID && (await Linking.canOpenURL("instagram-stories://share"))) {
+    const RNShare = Platform.OS === "ios" && FACEBOOK_APP_ID ? nativeShare() : null;
+    if (RNShare && (await Linking.canOpenURL("instagram-stories://share"))) {
       await RNShare.shareSingle({
         social: RNShare.Social.INSTAGRAM_STORIES,
         appId: FACEBOOK_APP_ID,
@@ -278,11 +291,11 @@ export default function Summary() {
     <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <View style={styles.head}>
         <View style={styles.headText}>
-          <Text style={styles.kicker}>{replay ? "COMPARTILHAR" : "SEU " + count + "º TREINO"}</Text>
-          <Text style={styles.title} numberOfLines={1}>{replay ? stats.name : "Bom trabalho! 🎉"}</Text>
+          <Text style={styles.kicker}>{replay ? "Compartilhar" : count === 1 ? "Seu primeiro treino" : "Seu " + count + "º treino"}</Text>
+          <Text style={styles.title} numberOfLines={1}>{replay ? stats.name : "Treino concluído"}</Text>
         </View>
-        <HapticPressable onPress={done} hitSlop={10} style={styles.doneBtn} accessibilityLabel="Concluir">
-          <Text style={styles.doneTxt}>{replay ? "Voltar" : "Concluir"}</Text>
+        <HapticPressable onPress={done} hitSlop={10} style={styles.doneBtn} accessibilityLabel={replay ? "Fechar" : "Pronto"}>
+          <Text style={styles.doneTxt}>{replay ? "Fechar" : "Pronto"}</Text>
         </HapticPressable>
       </View>
 
@@ -314,7 +327,7 @@ export default function Summary() {
 
         {INSTAGRAM_HANDLE ? (
           <Text style={styles.hint}>
-            Poste e marque <Text style={styles.hintStrong}>@{INSTAGRAM_HANDLE}</Text> para ser repostado
+            Marque <Text style={styles.hintStrong}>@{INSTAGRAM_HANDLE}</Text> para aparecer no nosso perfil
           </Text>
         ) : null}
 
@@ -334,11 +347,11 @@ export default function Summary() {
         <View style={styles.row}>
           <HapticPressable style={styles.secondary} onPress={saveToGallery} disabled={!!busy}>
             <Ionicons name="download-outline" size={18} color={colors.text} />
-            <Text style={styles.secondaryTxt}>{busy === "save" ? "Salvando…" : "Salvar na galeria"}</Text>
+            <Text style={styles.secondaryTxt}>{busy === "save" ? "Salvando…" : "Salvar imagem"}</Text>
           </HapticPressable>
           <HapticPressable style={styles.secondary} onPress={send} disabled={!!busy}>
             <Ionicons name="paper-plane-outline" size={18} color={colors.text} />
-            <Text style={styles.secondaryTxt}>{busy === "send" ? "Gerando link…" : "Enviar treino"}</Text>
+            <Text style={styles.secondaryTxt}>{busy === "send" ? "Gerando link…" : "Enviar link"}</Text>
           </HapticPressable>
         </View>
       </View>
@@ -358,19 +371,17 @@ function styleFactory(c) {
     emptyTxt: { color: c.muted2, fontSize: 15 },
     head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
     headText: { flex: 1 },
-    kicker: { color: c.red, fontWeight: "900", fontSize: 11, letterSpacing: 1.6 },
-    title: { color: c.text, fontWeight: "900", fontSize: 24, marginTop: 2 },
+    kicker: { color: c.muted, fontWeight: "500", fontSize: 15 },
+    title: { color: c.text, fontWeight: "700", fontSize: 24, marginTop: 2 },
     doneBtn: { paddingHorizontal: 14, height: 36, borderRadius: 18, backgroundColor: c.surface, borderWidth: 1, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
-    doneTxt: { color: c.text, fontWeight: "800", fontSize: 14 },
+    doneTxt: { color: c.text, fontWeight: "700", fontSize: 14 },
     scroll: { alignItems: "center", paddingHorizontal: 20, paddingBottom: 12 },
     preview: {
       borderRadius: 22,
       overflow: "hidden",
       backgroundColor: "#050505",
-      shadowColor: "#000",
-      shadowOpacity: 0.45,
-      shadowRadius: 18,
-      shadowOffset: { width: 0, height: 10 }
+      borderWidth: 1,
+      borderColor: c.line
     },
     photoBtn: {
       position: "absolute",
@@ -386,22 +397,22 @@ function styleFactory(c) {
       borderWidth: 1,
       borderColor: "rgba(255,255,255,0.18)"
     },
-    photoTxt: { color: "#fff", fontWeight: "800", fontSize: 12 },
+    photoTxt: { color: "#fff", fontWeight: "700", fontSize: 12 },
     chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8, marginTop: 16 },
     chip: { paddingHorizontal: 14, height: 34, borderRadius: 17, backgroundColor: c.surface, borderWidth: 1, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
-    chipOn: { backgroundColor: c.red, borderColor: c.red },
-    chipTxt: { color: c.muted2, fontWeight: "800", fontSize: 13 },
-    chipTxtOn: { color: "#fff" },
+    chipOn: { backgroundColor: c.text },
+    chipTxt: { color: c.muted2, fontWeight: "700", fontSize: 13 },
+    chipTxtOn: { color: c.bg },
     hint: { color: c.muted, textAlign: "center", fontSize: 13, marginTop: 14 },
-    hintStrong: { color: c.text, fontWeight: "800" },
+    hintStrong: { color: c.text, fontWeight: "700" },
     offline: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: c.surface, borderRadius: 12, padding: 10, marginTop: 14, borderWidth: 1, borderColor: "transparent", alignSelf: "stretch" },
     offlineTxt: { flex: 1, color: c.muted2, fontSize: 12, lineHeight: 17 },
-    actions: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8, gap: 10, borderTopWidth: 1, borderTopColor: c.line },
-    primary: { height: 54, borderRadius: 27, backgroundColor: c.red, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, alignSelf: "stretch" },
-    primaryTxt: { color: "#fff", fontWeight: "900", fontSize: 16 },
+    actions: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8, gap: 10, },
+    primary: { height: 52, borderRadius: 16, backgroundColor: c.red, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, alignSelf: "stretch" },
+    primaryTxt: { color: "#fff", fontWeight: "700", fontSize: 16 },
     row: { flexDirection: "row", gap: 10 },
-    secondary: { flex: 1, height: 48, borderRadius: 24, backgroundColor: c.surface, borderWidth: 1, borderColor: "transparent", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-    secondaryTxt: { color: c.text, fontWeight: "800", fontSize: 14 },
+    secondary: { flex: 1, height: 48, borderRadius: 16, backgroundColor: c.surface, borderWidth: 1, borderColor: "transparent", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+    secondaryTxt: { color: c.text, fontWeight: "700", fontSize: 14 },
     export: { position: "absolute", left: -CARD_W * 3, top: 0, width: CARD_W, height: CARD_H }
   };
 }

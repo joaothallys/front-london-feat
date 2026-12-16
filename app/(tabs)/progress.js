@@ -5,7 +5,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, { Circle, Polyline } from "react-native-svg";
 import { api, unwrap } from "@shared/api/client.js";
 import { SessionService } from "@shared/services/account/SessionService.js";
-import { Empty, Screen, Segmented } from "../../src/components/ui.js";
+import { Cell, Empty, Group, Screen, Segmented } from "../../src/components/ui.js";
 import { ExerciseThumb } from "../../src/components/ExerciseThumb.js";
 import { HapticPressable } from "../../src/components/HapticPressable.js";
 import { MuscleArt } from "../../src/components/MuscleArt.js";
@@ -99,6 +99,65 @@ function exerciseName(row) {
   return (e && e.name) || row.displayName || row.exerciseId;
 }
 
+// Sem a API, soma o histórico guardado no aparelho.
+function localSummary(history, range) {
+  const from = new Date();
+  from.setHours(0, 0, 0, 0);
+  if (range === "week") from.setDate(from.getDate() - 6);
+  else if (range === "month") from.setDate(1);
+  else if (range === "year") from.setMonth(0, 1);
+  else from.setTime(0);
+  return (history || []).filter((h) => new Date(h.date) >= from).reduce((sum, h) => ({
+    workouts: sum.workouts + 1,
+    durationMin: sum.durationMin + (Number(h.duration) || 0),
+    volumeKg: sum.volumeKg + (Number(h.volume) || 0)
+  }), { workouts: 0, durationMin: 0, volumeKg: 0 });
+}
+
+function localSeries(history, range) {
+  const rows = (history || []).filter((h) => !Number.isNaN(new Date(h.date).getTime()));
+  const sums = {};
+  const keyOf = (d) => {
+    if (range === "all") return localDate(d).slice(0, 7);
+    if (range !== "year") return localDate(d);
+    const monday = new Date(d);
+    monday.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return localDate(monday);
+  };
+  const from = new Date();
+  from.setHours(0, 0, 0, 0);
+  if (range === "week") from.setDate(from.getDate() - 6);
+  else if (range === "month") from.setDate(1);
+  else if (range === "year") from.setMonth(0, 1);
+  else from.setTime(0);
+  rows.filter((h) => new Date(h.date) >= from).forEach((h) => {
+    const key = keyOf(new Date(h.date));
+    sums[key] = (sums[key] || 0) + (Number(h.volume) || 0);
+  });
+  if (!Object.keys(sums).length) return [];
+  if (range === "week") {
+    for (let i = 0; i < 7; i += 1) {
+      const d = new Date(from);
+      d.setDate(from.getDate() + i);
+      sums[localDate(d)] = sums[localDate(d)] || 0;
+    }
+  }
+  return Object.keys(sums).sort().slice(-12).map((bucket) => ({ bucket, volumeKg: sums[bucket] }));
+}
+
+// Dias seguidos até hoje, ou até ontem quando o treino de hoje ainda não foi feito.
+function localStreak(history) {
+  const days = new Set((history || []).map((h) => localDate(new Date(h.date))));
+  const d = new Date();
+  if (!days.has(localDate(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (days.has(localDate(d))) {
+    n += 1;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+
 export default function Progress() {
   const { colors } = useTheme();
   const styles = useStyles(styleFactory);
@@ -141,14 +200,27 @@ export default function Progress() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const summary = (dash && dash.summary) || {};
-  const series = (dash && dash.series) || [];
+  const summary = (dash && dash.summary) || (busy ? {} : localSummary(state.history, range));
+  const series = dash ? dash.series || [] : busy ? [] : localSeries(state.history, range);
+  const streak = dash ? dash.streakDays || 0 : busy ? 0 : localStreak(state.history);
   const top = (dash && dash.topSessions) || [];
   const byDate = useMemo(() => {
     const map = {};
+    // Sem resposta da API (offline), o calendário usa o histórico do aparelho.
+    if (!calendar.length) {
+      (state.history || []).forEach((h) => {
+        const d = new Date(h.date);
+        if (Number.isNaN(d.getTime())) return;
+        const key = localDate(d);
+        const row = map[key] || (map[key] = { date: key, workouts: 0, volumeKg: 0, sessionIds: [] });
+        row.workouts += 1;
+        row.volumeKg += Number(h.volume) || 0;
+        row.sessionIds.push(h.id);
+      });
+    }
     calendar.forEach((row) => { map[row.date] = row; });
     return map;
-  }, [calendar]);
+  }, [calendar, state.history]);
   const cells = useMemo(() => {
     const total = daysInMonth(cursor.y, cursor.m);
     const pad = firstWeekday(cursor.y, cursor.m);
@@ -195,7 +267,7 @@ export default function Progress() {
 
   function openSession(id) {
     if (!id) return;
-    router.push("/history/" + id);
+    router.push("/history/" + encodeURIComponent(id));
   }
 
   return (
@@ -203,11 +275,11 @@ export default function Progress() {
       <Text style={styles.title}>Progresso</Text>
 
       <View style={styles.monthRow}>
-        <HapticPressable onPress={() => shiftMonth(-1)} style={styles.nav}>
+        <HapticPressable onPress={() => shiftMonth(-1)} style={styles.nav} accessibilityLabel="Mês anterior">
           <Ionicons name="chevron-back" size={18} color={colors.text} />
         </HapticPressable>
         <Text style={styles.month}>{monthLabel(cursor.y, cursor.m)}</Text>
-        <HapticPressable onPress={() => shiftMonth(1)} style={styles.nav}>
+        <HapticPressable onPress={() => shiftMonth(1)} style={styles.nav} accessibilityLabel="Próximo mês">
           <Ionicons name="chevron-forward" size={18} color={colors.text} />
         </HapticPressable>
       </View>
@@ -224,25 +296,27 @@ export default function Progress() {
           return (
             <HapticPressable key={key} style={styles.cell} onPress={() => pickDay(d)}>
               <View style={[styles.dot, hit ? styles.dotOn : null, on && styles.dotPick, key === today && !hit && styles.dotToday]}>
-                <Text style={[styles.dayTxt, (hit || on) && styles.dayTxtOn]}>{d}</Text>
+                <Text style={[styles.dayTxt, hit && styles.dayTxtOn]}>{d}</Text>
               </View>
             </HapticPressable>
           );
         })}
       </View>
 
-      {pickedRow ? (
-        <HapticPressable
-          style={styles.session}
-          onPress={() => openSession(pickedRow.sessionIds && pickedRow.sessionIds[0])}
-        >
-          <View style={styles.grow}>
-            <Text style={styles.sessionName}>{pickedRow.workouts || (pickedRow.sessionIds || []).length || 1} treino{(pickedRow.workouts || 1) === 1 ? "" : "s"}</Text>
-            <Text style={styles.sessionMeta}>{fmtVol(pickedRow.volumeKg)} kg</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-        </HapticPressable>
-      ) : null}
+      {pickedRow ? ((pickedRow.sessionIds || []).length ? pickedRow.sessionIds : [null]).map((id, i) => {
+        const known = (state.history || []).find((h) => String(h.id) === String(id));
+        return (
+          <HapticPressable key={id || i} style={styles.session} disabled={!id} onPress={() => openSession(id)}>
+            <View style={styles.grow}>
+              <Text style={styles.sessionName}>{(known && known.name) || "Treino"}</Text>
+              <Text style={styles.sessionMeta}>
+                {known ? (known.duration || 0) + " min · " + fmtVol(known.volume) + " kg" : fmtVol(pickedRow.volumeKg) + " kg no dia"}
+              </Text>
+            </View>
+            {id ? <Ionicons name="chevron-forward" size={16} color={colors.muted} /> : null}
+          </HapticPressable>
+        );
+      }) : null}
 
       <View style={styles.chips}>
         <Segmented options={RANGES} value={range} onChange={setRange} />
@@ -250,8 +324,8 @@ export default function Progress() {
 
       <View style={styles.stats}>
         <Stat n={summary.workouts || 0} l="Treinos" />
-        <Stat n={summary.durationMin || 0} l="min" />
-        <Stat n={fmtVol(summary.volumeKg)} l="kg" />
+        <Stat n={summary.durationMin || 0} l="Minutos" />
+        <Stat n={fmtVol(summary.volumeKg)} l="kg no total" />
       </View>
 
       <Text style={styles.section}>Volume</Text>
@@ -266,26 +340,28 @@ export default function Progress() {
             </View>
           ))}
         </View>
-      ) : <Empty>{busy ? "Carregando..." : "Conclua um treino para ver o gráfico."}</Empty>}
+      ) : <Empty>{busy ? "Carregando…" : "Conclua um treino para ver o gráfico."}</Empty>}
 
       <View style={styles.insight}>
         <View style={styles.grow}>
           <Text style={styles.insightK}>Sequência</Text>
-          <Text style={styles.insightV}>{(dash && dash.streakDays) || 0} dia{((dash && dash.streakDays) || 0) === 1 ? "" : "s"}</Text>
+          <Text style={styles.insightV}>{streak} dia{streak === 1 ? "" : "s"}</Text>
         </View>
-        <View style={styles.grow}>
-          <Text style={styles.insightK}>Meta da semana</Text>
-          <Text style={styles.insightV}>
-            {((dash && dash.weeklyGoal && dash.weeklyGoal.done) || 0)}/{((dash && dash.weeklyGoal && dash.weeklyGoal.goal) || 0)} treinos
-          </Text>
-        </View>
+        {dash && dash.weeklyGoal && dash.weeklyGoal.goal ? (
+          <View style={styles.grow}>
+            <Text style={styles.insightK}>Meta da semana</Text>
+            <Text style={styles.insightV}>
+              {((dash && dash.weeklyGoal && dash.weeklyGoal.done) || 0)}/{((dash && dash.weeklyGoal && dash.weeklyGoal.goal) || 0)} treinos
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {muscleRank.length ? (
         <>
           <Block
             title="Volume por músculo"
-            hint={"Carga somada (kg × reps) " + periodCopy(range) + ". O grupo no topo foi o mais trabalhado."}
+            hint={"Quilos levantados " + periodCopy(range)}
           />
           {topMuscle ? (
             <View style={styles.hero}>
@@ -323,7 +399,6 @@ export default function Progress() {
 
       <Block
         title="Peso corporal"
-        hint="A linha mostra a tendência. O ponto é a medição mais recente."
       />
       {weightSeries.length ? (
         <View style={styles.card}>
@@ -367,20 +442,19 @@ export default function Progress() {
       <Text style={styles.section}>Melhores treinos</Text>
       {top.length ? top.map((h, i) => (
         <HapticPressable key={h.id || i} style={styles.rank} onPress={() => openSession(h.id)}>
-          <Text style={styles.rankN}>{String(i + 1).padStart(2, "0")}</Text>
+          <Text style={styles.rankN}>{i + 1}</Text>
           <View style={styles.grow}>
             <Text style={styles.sessionName}>{h.name}</Text>
             <Text style={styles.sessionMeta}>{h.finishedAt ? new Date(h.finishedAt).toLocaleDateString("pt-BR") : ""}  ·  {h.durationMin || 0} min</Text>
           </View>
           <Text style={styles.rankVol}>{fmtVol(h.volumeKg)} kg</Text>
         </HapticPressable>
-      )) : <Empty>Conclua um treino para ver os recordes.</Empty>}
+      )) : <Empty>Seus treinos com mais volume aparecem aqui.</Empty>}
 
       {recs.length ? (
         <>
           <Block
             title="Recordes por exercício"
-            hint="Maior carga que você já fez. A barra compara com a última série."
           />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.prRow}>
             {recs.slice(0, 10).map((row) => {
@@ -398,9 +472,9 @@ export default function Progress() {
                   <ExerciseThumb exercise={ex} size={52} showMuscle />
                   <Text style={styles.prName} numberOfLines={2}>{exerciseName(row)}</Text>
                   <Text style={styles.prN}>{best > 0 ? fmtKg(best) : (row.lastReps || "—")}</Text>
-                  <Text style={styles.prU}>{best > 0 ? "kg recorde" : "reps"}</Text>
+                  <Text style={styles.prU}>{best > 0 ? "kg" : "repetições"}</Text>
                   {atPr ? (
-                    <View style={styles.prBadge}><Text style={styles.prBadgeT}>PR atual</Text></View>
+                    <View style={styles.prBadge}><Text style={styles.prBadgeT}>Recorde</Text></View>
                   ) : (
                     <>
                       <View style={styles.prBar}>
@@ -417,18 +491,11 @@ export default function Progress() {
         </>
       ) : null}
 
-      <HapticPressable style={styles.link} onPress={() => router.push("/history")}>
-        <Ionicons name="time-outline" size={18} color={colors.text} />
-        <Text style={styles.linkTxt}>Histórico completo</Text>
-      </HapticPressable>
-      <HapticPressable style={styles.link} onPress={() => router.push("/recovery")}>
-        <Ionicons name="fitness-outline" size={18} color={colors.text} />
-        <Text style={styles.linkTxt}>Recuperação muscular</Text>
-      </HapticPressable>
-      <HapticPressable style={styles.link} onPress={() => router.push("/measures")}>
-        <Ionicons name="body-outline" size={18} color={colors.text} />
-        <Text style={styles.linkTxt}>Medidas corporais</Text>
-      </HapticPressable>
+      <Group style={styles.links}>
+        <Cell title="Histórico completo" onPress={() => router.push("/history")} />
+        <Cell title="Recuperação muscular" onPress={() => router.push("/recovery")} />
+        <Cell last title="Medidas corporais" onPress={() => router.push("/measures")} />
+      </Group>
     </Screen>
   );
 }
@@ -493,32 +560,32 @@ function TrendChart({ values, color }) {
 
 function styleFactory(c) {
   return {
-  title: { color: c.text, fontSize: 28, fontWeight: "800", letterSpacing: -0.6, marginBottom: 14 },
+  title: { color: c.text, fontSize: 34, fontWeight: "700", letterSpacing: -0.4, marginBottom: 14 },
   monthRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
   nav: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.surface, alignItems: "center", justifyContent: "center" },
-  month: { color: c.text, fontWeight: "800", fontSize: 16 },
+  month: { color: c.text, fontWeight: "700", fontSize: 16 },
   weekHead: { flexDirection: "row" },
   weekLbl: { flex: 1, textAlign: "center", color: c.muted, fontSize: 11, fontWeight: "700" },
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: 6, marginBottom: 8 },
   cell: { width: "14.28%", height: 40, alignItems: "center", justifyContent: "center" },
   dot: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   dotOn: { backgroundColor: c.red },
-  dotPick: { borderWidth: 2, borderColor: "#fff" },
+  dotPick: { borderWidth: 2, borderColor: c.text },
   dotToday: { borderWidth: 1, borderColor: c.red },
   dayTxt: { color: c.muted2, fontWeight: "700", fontSize: 13 },
   dayTxtOn: { color: "#fff" },
   session: { flexDirection: "row", alignItems: "center", backgroundColor: c.surface, borderRadius: 16, padding: 12, marginBottom: 8, borderWidth: 1, borderColor: "transparent" },
-  sessionName: { color: c.text, fontWeight: "800" },
+  sessionName: { color: c.text, fontWeight: "700" },
   sessionMeta: { color: c.muted, fontSize: 12, marginTop: 3 },
   grow: { flex: 1 },
-  chips: { flexDirection: "row", flexWrap: "wrap", marginTop: 8 },
+  chips: { marginTop: 12 },
   stats: { flexDirection: "row", gap: 8, marginBottom: 8 },
   stat: { flex: 1, backgroundColor: c.surface, borderRadius: 14, paddingVertical: 14, alignItems: "center", borderWidth: 1, borderColor: "transparent" },
-  statN: { color: c.text, fontWeight: "800", fontSize: 20 },
-  statL: { color: c.muted, fontSize: 11, marginTop: 4, textTransform: "uppercase", fontWeight: "700" },
-  section: { color: c.text, fontSize: 17, fontWeight: "700", letterSpacing: -0.2, marginTop: 14, marginBottom: 10 },
-  block: { marginTop: 20, marginBottom: 10 },
-  blockT: { color: c.muted, fontSize: 11, fontWeight: "800", letterSpacing: 0.8, textTransform: "uppercase", marginBottom: 6 },
+  statN: { color: c.text, fontWeight: "700", fontSize: 20 },
+  statL: { color: c.muted, fontSize: 11, marginTop: 4, fontWeight: "700" },
+  section: { color: c.text, fontSize: 20, fontWeight: "700", letterSpacing: -0.3, marginTop: 24, marginBottom: 10 },
+  block: { marginTop: 28, marginBottom: 10 },
+  blockT: { color: c.text, fontSize: 20, fontWeight: "700", letterSpacing: -0.3 },
   hint: { color: c.muted, fontSize: 13, lineHeight: 18 },
   chart: { flexDirection: "row", alignItems: "flex-end", height: 128, gap: 6, paddingHorizontal: 4 },
   barCol: { flex: 1, alignItems: "center" },
@@ -526,44 +593,43 @@ function styleFactory(c) {
   bar: { width: "70%", maxWidth: 22, borderRadius: 6, backgroundColor: c.red },
   barLbl: { color: c.muted, fontSize: 9, marginTop: 6, fontWeight: "700" },
   insight: { flexDirection: "row", gap: 8, marginTop: 16 },
-  insightK: { color: c.muted, fontSize: 11, fontWeight: "700", textTransform: "uppercase" },
-  insightV: { color: c.text, fontWeight: "800", fontSize: 18, marginTop: 4 },
+  insightK: { color: c.muted, fontSize: 13, fontWeight: "700" },
+  insightV: { color: c.text, fontWeight: "700", fontSize: 18, marginTop: 4 },
   hero: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.surface, borderRadius: 18, padding: 12, marginBottom: 12, borderWidth: 1, borderColor: "transparent" },
-  heroK: { color: c.red, fontSize: 11, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.5 },
-  heroT: { color: c.text, fontWeight: "800", fontSize: 20, marginTop: 2 },
+  heroK: { color: c.muted, fontSize: 13, fontWeight: "700" },
+  heroT: { color: c.text, fontWeight: "700", fontSize: 20, marginTop: 2 },
   heroS: { color: c.muted, fontSize: 13, marginTop: 4, lineHeight: 18 },
   muscle: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 },
   muscleTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 },
   muscleLbl: { color: c.text, fontWeight: "700", fontSize: 14 },
   muscleBar: { height: 10, backgroundColor: c.line, borderRadius: 6, overflow: "hidden" },
   muscleFill: { height: 10, backgroundColor: c.red, borderRadius: 6 },
-  muscleVol: { color: c.muted2, fontSize: 12, fontWeight: "800" },
+  muscleVol: { color: c.muted2, fontSize: 12, fontWeight: "700" },
   muscleKg: { color: c.muted, width: 40, textAlign: "right", fontSize: 12, fontWeight: "700" },
   card: { backgroundColor: c.surface, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: "transparent" },
   weightHead: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  weightN: { color: c.text, fontWeight: "800", fontSize: 32, marginTop: 2 },
+  weightN: { color: c.text, fontWeight: "700", fontSize: 32, marginTop: 2 },
   weightDelta: { color: c.muted2, fontSize: 13, fontWeight: "700", marginTop: 4 },
   down: { color: c.green },
   up: { color: c.amber },
   goalBox: { alignItems: "flex-end" },
-  goalN: { color: c.text, fontWeight: "800", fontSize: 22, marginTop: 2 },
+  goalN: { color: c.text, fontWeight: "700", fontSize: 22, marginTop: 2 },
   trend: { height: 88, marginTop: 8, marginBottom: 4 },
-  cardLink: { color: c.red, fontWeight: "800", fontSize: 13, marginTop: 6 },
+  cardLink: { color: c.red, fontWeight: "700", fontSize: 13, marginTop: 6 },
   prRow: { gap: 10, paddingRight: 8 },
   prCard: { width: 148, backgroundColor: c.surface, borderRadius: 18, padding: 12, borderWidth: 1, borderColor: "transparent" },
-  prName: { color: c.text, fontWeight: "800", fontSize: 13, marginTop: 10, minHeight: 34 },
-  prN: { color: c.text, fontWeight: "800", fontSize: 28, marginTop: 4 },
-  prU: { color: c.muted, fontSize: 11, fontWeight: "700", textTransform: "uppercase", marginBottom: 8 },
+  prName: { color: c.text, fontWeight: "700", fontSize: 13, marginTop: 10, minHeight: 34 },
+  prN: { color: c.text, fontWeight: "700", fontSize: 28, marginTop: 4 },
+  prU: { color: c.muted, fontSize: 11, fontWeight: "700", marginBottom: 8 },
   prBar: { height: 6, backgroundColor: c.line, borderRadius: 4, overflow: "hidden" },
   prFill: { height: 6, backgroundColor: c.red, borderRadius: 4 },
   prLast: { color: c.muted, fontSize: 11, fontWeight: "700", marginTop: 6 },
   prBadge: { alignSelf: "flex-start", backgroundColor: c.redSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-  prBadgeT: { color: c.red, fontWeight: "800", fontSize: 11 },
-  prTimes: { position: "absolute", top: 12, right: 12, color: c.muted, fontSize: 11, fontWeight: "800" },
+  prBadgeT: { color: c.red, fontWeight: "700", fontSize: 11 },
+  prTimes: { position: "absolute", top: 12, right: 12, color: c.muted, fontSize: 11, fontWeight: "700" },
   rank: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line },
-  rankN: { color: c.red, fontWeight: "900", width: 28 },
-  rankVol: { color: c.text, fontWeight: "800" },
-  link: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 14 },
-  linkTxt: { color: c.text, fontWeight: "600", fontSize: 15 }
+  rankN: { color: c.muted, fontWeight: "700", width: 28 },
+  rankVol: { color: c.text, fontWeight: "700" },
+  links: { marginTop: 28 }
 };
 }

@@ -9,7 +9,7 @@ import { MuscleArt } from "./MuscleArt.js";
 import { HapticPressable } from "./HapticPressable.js";
 import { Skeleton } from "./Skeleton.js";
 
-export function ExerciseThumb({ exercise, size = 64, onPress, showMuscle = true, animate = false }) {
+export function ExerciseThumb({ exercise, size = 64, onPress, showMuscle = false, animate = false }) {
   const { colors } = useTheme();
   const styles = useStyles(styleFactory);
   const id = exercise && (exercise.id || exercise.sourceId);

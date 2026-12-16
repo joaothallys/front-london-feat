@@ -3,17 +3,17 @@ import { Animated, StyleSheet, View } from "react-native";
 
 export function BrandSplash({ onDone }) {
   const opacity = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(0.78)).current;
+  const scale = useRef(new Animated.Value(0.96)).current;
   const done = useRef(onDone);
   done.current = onDone;
 
   useEffect(() => {
     const anim = Animated.sequence([
       Animated.parallel([
-        Animated.timing(opacity, { toValue: 1, duration: 720, useNativeDriver: true }),
-        Animated.spring(scale, { toValue: 1, friction: 6.4, tension: 68, useNativeDriver: true })
+        Animated.timing(opacity, { toValue: 1, duration: 260, useNativeDriver: true }),
+        Animated.timing(scale, { toValue: 1, duration: 260, useNativeDriver: true })
       ]),
-      Animated.delay(320)
+      Animated.delay(240)
     ]);
     anim.start(({ finished }) => {
       if (finished && done.current) done.current();

@@ -8,6 +8,7 @@ import { tricepsCatalog } from "./tricepsCatalog.js";
 import { posteriorCatalog } from "./posteriorCatalog.js";
 import { panturrilhaCatalog } from "./panturrilhaCatalog.js";
 import { lombarCatalog } from "./lombarCatalog.js";
+import { coreLegCatalog } from "./coreLegCatalog.js";
 
 function gif(id) {
   return id ? { type: "gif", source: "exercisedb", url: "https://static.exercisedb.dev/media/" + id + ".gif" } : null;
@@ -139,7 +140,7 @@ export { panturrilhaCatalog } from "./panturrilhaCatalog.js";
 export { lombarCatalog } from "./lombarCatalog.js";
 export { catalogToAppView } from "./catalogBuilder.js";
 
-const allCatalog = chestCatalog.concat(backCatalog, shoulderCatalog, bicepsCatalog, trapezioCatalog, tricepsCatalog, posteriorCatalog, panturrilhaCatalog, lombarCatalog);
+const allCatalog = chestCatalog.concat(backCatalog, shoulderCatalog, bicepsCatalog, trapezioCatalog, tricepsCatalog, posteriorCatalog, panturrilhaCatalog, lombarCatalog, coreLegCatalog);
 const byId = {};
 allCatalog.forEach((ex) => { byId[ex.id] = ex; });
 
@@ -158,7 +159,7 @@ export function getCatalogByCategory(category) {
   if (category === "panturrilha") return panturrilhaCatalog.slice();
   if (category === "lombar") return lombarCatalog.slice();
   if (category === "pernas") return getCatalogByCategory("quadriceps");
-  if (category === "gluteos" || category === "quadriceps" || category === "abdomen" || category === "adutores" || category === "abdutores" || category === "antebracos" || category === "obliquos") return [];
+  if (category) return allCatalog.filter((ex) => ex.category === category);
   return allCatalog.slice();
 }
 

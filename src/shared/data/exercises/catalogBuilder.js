@@ -88,7 +88,7 @@ export function catalogToAppView(ex) {
     category: ex.category,
     sets: 3,
     reps: 12,
-    kg: 12,
+    kg: ex.equipmentId === "peso-corporal" || ex.equipmentId === "elastico" ? 0 : 12,
     rest: 60
   };
 }

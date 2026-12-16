@@ -16,10 +16,11 @@ function styleFactory(c) {
     topStack: { marginBottom: 18 },
     topRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 },
     back: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface, alignItems: "center", justifyContent: "center" },
-    title: { color: c.text, fontSize: 28, fontWeight: "800", letterSpacing: -0.6, flex: 1 },
-    titleStack: { color: c.text, fontSize: 32, fontWeight: "800", letterSpacing: -0.8, lineHeight: 38 },
+    title: { color: c.text, fontSize: 34, fontWeight: "700", letterSpacing: -0.4, flex: 1 },
+    titleBack: { fontSize: 22 },
+    titleStack: { color: c.text, fontSize: 32, fontWeight: "700", letterSpacing: -0.8, lineHeight: 38 },
     muted: { color: c.muted, fontSize: 14, lineHeight: 20 },
-    kicker: { color: c.accent, fontSize: 12, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase", marginBottom: 6 },
+    kicker: { color: c.muted, fontSize: 13, fontWeight: "600", marginBottom: 6 },
     section: { color: c.text, fontSize: 18, fontWeight: "700", letterSpacing: -0.3, marginTop: 24, marginBottom: 10 },
     btn: { backgroundColor: c.accent, borderRadius: 16, minHeight: 52, paddingVertical: 14, paddingHorizontal: 20, alignItems: "center", justifyContent: "center", marginTop: 8 },
     block: { alignSelf: "stretch" },
@@ -41,7 +42,7 @@ function styleFactory(c) {
     cellBorder: { borderBottomWidth: hair, borderBottomColor: c.line },
     cellTitle: { color: c.text, fontWeight: "500", fontSize: 16 },
     cellSub: { color: c.muted, fontSize: 13, marginTop: 2 },
-    cellValue: { color: c.muted, fontWeight: "500", fontSize: 15 },
+    cellValue: { color: c.muted, fontWeight: "400", fontSize: 16, flexShrink: 1, maxWidth: "58%", textAlign: "right" },
     seg: { flexDirection: "row", backgroundColor: c.surface2, borderRadius: 12, padding: 3, marginBottom: 12 },
     segItem: { flex: 1, paddingVertical: 9, borderRadius: 10, alignItems: "center", justifyContent: "center" },
     segOn: { backgroundColor: c.raised, shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
@@ -56,7 +57,10 @@ function styleFactory(c) {
     grow: { flex: 1 },
     rowTitle: { color: c.text, fontWeight: "600", fontSize: 15 },
     rowSub: { color: c.muted, fontSize: 13, marginTop: 2 },
-    empty: { padding: 24, alignItems: "center" }
+    empty: { paddingVertical: 32, paddingHorizontal: 24, alignItems: "center" },
+    emptyTitle: { color: c.text, fontSize: 17, fontWeight: "600", marginBottom: 6, textAlign: "center" },
+    emptyTxt: { textAlign: "center", maxWidth: 280 },
+    emptyBtn: { marginTop: 16, minHeight: 44, paddingVertical: 10 }
   };
 }
 
@@ -81,7 +85,12 @@ export function Screen({ children, padded = true, noNav = false }) {
 export function TopBar({ title, back, right, stacked }) {
   const { colors } = useTheme();
   const styles = useStyles(styleFactory);
-  const goBack = () => (typeof back === "string" ? router.push(back) : router.back());
+  // Volta de verdade. Empilhar a tela anterior de novo prendia a pessoa num vai e vem;
+  // a rota em `back` só serve de destino quando não há para onde voltar.
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace(typeof back === "string" ? back : "/(tabs)/home");
+  };
   const backBtn = back ? (
     <HapticPressable onPress={goBack} style={styles.back} accessibilityLabel="Voltar">
       <Ionicons name="chevron-back" size={22} color={colors.text} />
@@ -102,7 +111,7 @@ export function TopBar({ title, back, right, stacked }) {
   return (
     <View style={styles.top}>
       {backBtn}
-      <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{title}</Text>
+      <Text style={[styles.title, back && styles.titleBack]} numberOfLines={2}>{title}</Text>
       {right || null}
     </View>
   );
@@ -128,7 +137,7 @@ export function Section({ children }) {
   return <Text style={styles.section}>{children}</Text>;
 }
 
-export function Button({ label, onPress, ghost, danger, disabled, block = true }) {
+export function Button({ label, onPress, ghost, danger, disabled, block = true, style }) {
   const styles = useStyles(styleFactory);
   return (
     <HapticPressable
@@ -139,7 +148,8 @@ export function Button({ label, onPress, ghost, danger, disabled, block = true }
         block && styles.block,
         ghost && styles.ghost,
         danger && styles.dangerBtn,
-        disabled && styles.disabled
+        disabled && styles.disabled,
+        style
       ]}
     >
       <Text style={[styles.btnTxt, ghost && styles.ghostTxt, danger && styles.dangerTxt]}>{label}</Text>
@@ -197,7 +207,7 @@ export function Cell({ title, subtitle, value, onPress, switchOn, onSwitch, last
           ios_backgroundColor={colors.surface3}
         />
       ) : null}
-      {onPress && !onSwitch ? <Ionicons name="chevron-forward" size={18} color={colors.muted} /> : null}
+      {onPress && !onSwitch && !danger ? <Ionicons name="chevron-forward" size={18} color={colors.muted} /> : null}
     </>
   );
   const box = [styles.cell, !last && styles.cellBorder];
@@ -216,7 +226,7 @@ export function Segmented({ options, value, onChange }) {
         const label = Array.isArray(opt) ? opt[1] : opt.label;
         const on = value === id;
         return (
-          <HapticPressable key={String(id)} onPress={() => onChange(id)} style={[styles.segItem, on && styles.segOn]}>
+          <HapticPressable key={String(id)} accessibilityState={{ selected: on }} onPress={() => onChange(id)} style={[styles.segItem, on && styles.segOn]}>
             <Text style={[styles.segTxt, on && styles.segTxtOn]}>{label}</Text>
           </HapticPressable>
         );
@@ -230,11 +240,11 @@ export function Stepper({ value, onMinus, onPlus, suffix }) {
   const styles = useStyles(styleFactory);
   return (
     <View style={styles.step}>
-      <HapticPressable onPress={onMinus} style={styles.stepBtn}>
+      <HapticPressable onPress={onMinus} style={styles.stepBtn} hitSlop={6} accessibilityLabel="Diminuir">
         <Ionicons name="remove" size={18} color={colors.text} />
       </HapticPressable>
       <Text style={styles.stepVal}>{value}{suffix || ""}</Text>
-      <HapticPressable onPress={onPlus} style={styles.stepBtn}>
+      <HapticPressable onPress={onPlus} style={styles.stepBtn} hitSlop={6} accessibilityLabel="Aumentar">
         <Ionicons name="add" size={18} color={colors.text} />
       </HapticPressable>
     </View>
@@ -273,9 +283,15 @@ export function Row({ title, subtitle, onPress, right, thumb }) {
   );
 }
 
-export function Empty({ children }) {
+export function Empty({ children, title, action, onAction }) {
   const styles = useStyles(styleFactory);
-  return <View style={styles.empty}><Text style={styles.muted}>{children}</Text></View>;
+  return (
+    <View style={styles.empty}>
+      {title ? <Text style={styles.emptyTitle}>{title}</Text> : null}
+      <Text style={[styles.muted, styles.emptyTxt]}>{children}</Text>
+      {action ? <Button ghost block={false} label={action} onPress={onAction} style={styles.emptyBtn} /> : null}
+    </View>
+  );
 }
 
 export function Busy() {

@@ -69,34 +69,20 @@ export default function Settings() {
       <TopBar title="Ajustes" back />
 
       <Section>Aparência</Section>
-      <Group>
-        <View style={{ padding: 6 }}>
-          <Segmented options={THEMES} value={preference} onChange={setPreference} />
-        </View>
-      </Group>
+      <Segmented options={THEMES} value={preference} onChange={setPreference} />
 
       <Section>Seu nível</Section>
-      <Group>
-        <View style={{ padding: 6 }}>
-          <Segmented
-            options={LEVELS}
-            value={state.profile.level || "intermediario"}
-            onChange={(level) => { state.profile.level = level; sync(); }}
-          />
-        </View>
-      </Group>
+      <Segmented
+        options={LEVELS}
+        value={state.profile.level || "intermediario"}
+        onChange={(level) => { state.profile.level = level; sync(); }}
+      />
 
-      <Section>Geral</Section>
+      <Section>Durante o treino</Section>
       <Group>
         <Cell
-          title={faceLabel}
-          subtitle="Desbloquear o LumenFit no iPhone"
-          switchOn={faceOn}
-          onSwitch={toggleFace}
-        />
-        <Cell
-          title="Aviso sonoro do intervalo"
-          subtitle="Toca quando o descanso acaba, com o app aberto"
+          title="Som no fim do descanso"
+          subtitle="Desligado, o iPhone só vibra"
           switchOn={state.profile.sound !== false}
           onSwitch={(on) => {
             setRestSoundOn(on);
@@ -106,8 +92,7 @@ export default function Settings() {
         />
         <Cell
           last
-          title="Descanso"
-          subtitle="Pausa padrão entre séries"
+          title="Descanso padrão"
           right={(
             <Stepper
               value={rest}
@@ -119,6 +104,17 @@ export default function Settings() {
         />
       </Group>
 
+      <Section>Segurança</Section>
+      <Group>
+        <Cell
+          last
+          title={faceLabel}
+          subtitle="Pedir para abrir o app"
+          switchOn={faceOn}
+          onSwitch={toggleFace}
+        />
+      </Group>
+
       {loggedIn ? (
         <>
           <Section>Conta</Section>
@@ -127,7 +123,7 @@ export default function Settings() {
               last
               danger
               title="Excluir minha conta"
-              subtitle={deleting ? "Excluindo conta…" : "Apaga a conta e os dados pessoais. Essa ação é permanente."}
+              subtitle={deleting ? "Excluindo conta…" : "Apaga seus treinos e dados. Não dá para desfazer."}
               onPress={() => confirmDeleteAccount({ deleting, setDeleting, refresh })}
             />
           </Group>

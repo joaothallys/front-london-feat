@@ -32,10 +32,15 @@ export function weekdaySummary(day) {
 }
 
 export function dayChipLabel(day, index) {
-  const labels = normalizeWeekdays(day && day.weekdays).map((id) => WEEKDAY_LABEL[id].toUpperCase());
-  if (!labels.length) return "DIA " + ((Number(index) || 0) + 1);
+  const labels = normalizeWeekdays(day && day.weekdays).map((id) => WEEKDAY_LABEL[id]);
+  if (!labels.length) return "Dia " + ((Number(index) || 0) + 1);
   if (labels.length <= 2) return labels.join(" · ");
   return labels.slice(0, 2).join(" · ") + " +" + (labels.length - 2);
+}
+
+// Dia do plano marcado para hoje (0 = domingo). -1 quando nenhum foi marcado.
+export function todayPlanIndex(days, weekday) {
+  return (Array.isArray(days) ? days : []).findIndex((day) => normalizeWeekdays(day && day.weekdays).indexOf(weekday) >= 0);
 }
 
 export function buildPlanDays(nextDays) {

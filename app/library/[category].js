@@ -9,6 +9,7 @@ import { CATEGORY_META } from "@shared/data/exercises/catalogBuilder.js";
 import { EQUIPMENT_FILTERS, LEVELS } from "@shared/types/exercise.js";
 import { resolveListThumb } from "@shared/services/media/LondonMediaService.js";
 import { Chip, Empty, Field, Screen, TopBar } from "../../src/components/ui.js";
+import { pickOption } from "../../src/components/pickOption.js";
 import { HapticPressable } from "../../src/components/HapticPressable.js";
 import { catalogToAppView } from "@shared/data/exercises/exerciseCatalog.js";
 import { mediaUrl } from "../../src/catalog.js";
@@ -32,12 +33,6 @@ export default function CategoryLibrary() {
     return ChestLibraryService.query({ category: cat.id, q, equipment, level, sort: "popularidade" });
   }, [cat.id, q, equipment, level]);
 
-  function cycle(list, current, set) {
-    const i = list.findIndex((row) => row.id === current);
-    const next = list[(i + 1) % list.length];
-    set(next.id);
-  }
-
   const levelLbl = (LEVELS.find((row) => row.id === level) || LEVELS[0]).label;
   const eqLbl = (EQUIPMENT_FILTERS.find((row) => row.id === equipment) || EQUIPMENT_FILTERS[0]).label;
 
@@ -46,8 +41,8 @@ export default function CategoryLibrary() {
       <TopBar title={cat.title} back="/(tabs)/library" />
       <Field placeholder="Buscar" value={q} onChangeText={setQ} />
       <View style={styles.filters}>
-        <Chip label={"Nível: " + levelLbl} on={level !== "todos"} onPress={() => cycle(LEVELS, level, setLevel)} />
-        <Chip label={"Academia: " + eqLbl} on={equipment !== "todos"} onPress={() => cycle(EQUIPMENT_FILTERS, equipment, setEquipment)} />
+        <Chip label={level === "todos" ? "Nível" : levelLbl} on={level !== "todos"} onPress={() => pickOption({ title: "Nível", options: LEVELS.map((r) => [r.id, r.label]), value: level, onPick: setLevel })} />
+        <Chip label={equipment === "todos" ? "Equipamento" : eqLbl} on={equipment !== "todos"} onPress={() => pickOption({ title: "Equipamento", options: EQUIPMENT_FILTERS.map((r) => [r.id, r.label]), value: equipment, onPick: setEquipment })} />
       </View>
       <Text style={styles.count}>{list.length} exercício{list.length === 1 ? "" : "s"}</Text>
       {list.length ? (
@@ -69,6 +64,8 @@ export default function CategoryLibrary() {
                 </HapticPressable>
                 <HapticPressable
                   style={styles.fav}
+                  hitSlop={8}
+                  accessibilityLabel={fav ? "Tirar dos favoritos" : "Adicionar aos favoritos"}
                   onPress={() => { FavoriteService.toggle(ex.id); refresh(); }}
                 >
                   <Ionicons name={fav ? "heart" : "heart-outline"} size={16} color={fav ? colors.red : colors.muted} />
@@ -129,11 +126,11 @@ function styleFactory(c) {
     filters: { flexDirection: "row", flexWrap: "wrap" },
     count: { color: c.muted, fontSize: 12, marginBottom: 10 },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-    card: { width: "48%", backgroundColor: c.surface, borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "transparent", paddingBottom: 10 },
+    card: { width: "48%", backgroundColor: c.surface, borderRadius: 16, overflow: "hidden", paddingBottom: 10 },
     media: { width: "100%", height: 128, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" },
     img: { width: "100%", height: 128, backgroundColor: "#fff" },
     ph: { width: "100%", height: 128, backgroundColor: "#fff" },
-    name: { color: c.text, fontWeight: "800", fontSize: 13, marginTop: 8, marginHorizontal: 8, minHeight: 34 },
+    name: { color: c.text, fontWeight: "700", fontSize: 13, marginTop: 8, marginHorizontal: 8, minHeight: 34 },
     meta: { color: c.muted, fontSize: 11, marginHorizontal: 8, marginTop: 2 },
     fav: {
       position: "absolute",

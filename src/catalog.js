@@ -11,6 +11,8 @@ export function registerCatalog() {
     if (ex.sourceId) D.byId[ex.sourceId] = view;
     if (!D.exercises.some((item) => item.id === view.id)) D.exercises.push(view);
   });
+  // Sem isto a lista de programas e o plano de reserva ficavam vazios.
+  D.buildPrograms();
   return D;
 }
 

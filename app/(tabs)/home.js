@@ -43,15 +43,23 @@ import { api, unwrap } from "@shared/api/client.js";
 import { shareTitle } from "../../src/share.js";
 import { createShareLink, shareItem } from "../../src/session/shareLink.js";
 import { NumberPad } from "../../src/components/NumberPad.js";
+import { Button, Empty } from "../../src/components/ui.js";
+import { pickOption } from "../../src/components/pickOption.js";
 import Swipeable from "../../src/components/Swipeable.js";
 import { PlanDaysSheet } from "../../src/components/workout/PlanDaysSheet.js";
-import { applyLoadToDay, dayMuscles, ensureDay, persistPlan, removeExerciseFromDay, replacePlanDays, updateDayItem } from "../../src/plan.js";
-import { dayChipLabel } from "@shared/domain/weekdays.js";
+import { applyLoadToDay, dayMuscles, ensureDay, persistPlan, removeExerciseFromDay, removePlan, replacePlanDays, updateDayItem } from "../../src/plan.js";
+import { dayChipLabel, todayPlanIndex } from "@shared/domain/weekdays.js";
 import { computeWorkoutStats } from "../../src/workout/stats.js";
 import { finishBody } from "../../src/session/finishPayload.js";
 import { isRetryable, queueSession } from "../../src/session/pendingSync.js";
 
 const REST_STEPS = [30, 45, 60, 90, 120, 180];
+
+function restLabel(sec) {
+  if (sec < 60) return sec + " s";
+  const rest = sec % 60;
+  return Math.floor(sec / 60) + " min" + (rest ? " " + rest + " s" : "");
+}
 
 export default function Home() {
   const { colors } = useTheme();
@@ -95,6 +103,29 @@ export default function Home() {
     });
   }, [items]);
 
+  // Na primeira vez que o app abre no dia, já mostra o treino marcado para hoje.
+  useEffect(() => {
+    const key = new Date().toDateString();
+    if (live || !days.length || state.planDaySeen === key) return;
+    state.planDaySeen = key;
+    const today = todayPlanIndex(days, new Date().getDay());
+    if (today >= 0) state.planDay = today;
+    refresh();
+  }, [days.length, live]);
+
+  function syncProfile() {
+    if (SessionService.hasToken()) SessionService.pushProfile(state).catch(() => {});
+    refresh();
+  }
+
+  function confirmRemovePlan() {
+    setMenu(null);
+    Alert.alert("Excluir plano?", "Todos os dias do seu plano serão apagados. O histórico de treinos continua salvo.", [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Excluir", style: "destructive", onPress: () => { removePlan(state); refresh(); } }
+    ]);
+  }
+
   async function retryIa() {
     if (iaBusy || !SessionService.hasToken()) return;
     setIaBusy(true);
@@ -108,7 +139,7 @@ export default function Home() {
       });
       refresh();
     } catch (err) {
-      Alert.alert("IA indisponível", "Ainda não deu para montar com a IA. Tente de novo em instantes.");
+      Alert.alert("Não deu para personalizar agora", "Seu plano atual continua aqui. Tente de novo em alguns minutos.");
     } finally {
       setIaBusy(false);
     }
@@ -144,7 +175,7 @@ export default function Home() {
     try {
       const shared = items.map((it) => {
         const e = exerciseOf(it.id) || {};
-        const kg = Number(it.kg || e.kg) || 0;
+        const kg = Number(it.kg ?? e.kg) || 0;
         const reps = Number(it.reps || e.reps) || 0;
         const count = Math.max(1, Number(it.sets || e.sets) || 3);
         return shareItem(it.id, Array.from({ length: count }, () => ({ type: "N", kg, reps })), it.rest);
@@ -188,7 +219,7 @@ export default function Home() {
     state.custom = (state.custom || []).concat([{ id, name, items: copy }]);
     refresh();
     setMenu(null);
-    Alert.alert("Treino salvo", name + " está em Treinos salvos.", [
+    Alert.alert("Ficha salva", name + " está na aba Treinos.", [
       { text: "OK" },
       { text: "Ver", onPress: () => router.push({ pathname: "/(tabs)/workouts", params: { open: "saved" } }) }
     ]);
@@ -210,7 +241,7 @@ export default function Home() {
       meta: { sourceType: "plan_day", sourceId: (day && day.id) || null },
       items: items.filter((it) => exerciseOf(it.id)).map((it) => {
         const e = exerciseOf(it.id);
-        const kg = Number(it.kg || e.kg) || 0;
+        const kg = Number(it.kg ?? e.kg) || 0;
         const reps = Number(it.reps || e.reps) || 10;
         const count = Math.max(1, Number(it.sets || e.sets) || 3);
         return {
@@ -274,15 +305,15 @@ export default function Home() {
       <View style={styles.header}>
         <View style={styles.grow}>
           <Text style={styles.kicker}>{greeting(state.profile.name)}</Text>
-          <Text style={styles.title} numberOfLines={1}>{(state.plan && state.plan.name) || "Meu Plano"}</Text>
+          <Text style={styles.title} numberOfLines={1}>{(state.plan && state.plan.name) || "Meu plano"}</Text>
         </View>
         <View style={styles.headerBtns}>
           <HapticPressable
             style={styles.iconBtn}
             onPress={() => router.push("/recovery")}
-            accessibilityLabel="Recuperação muscular"
+            accessibilityLabel="Ver recuperação muscular"
           >
-            <Ionicons name="flame" size={18} color={colors.red} />
+            <Ionicons name="body-outline" size={20} color={colors.text} />
           </HapticPressable>
         </View>
       </View>
@@ -290,11 +321,11 @@ export default function Home() {
       {iaRetry ? (
         <View style={styles.iaBanner}>
           <View style={styles.grow}>
-            <Text style={styles.iaTitle}>A IA não montou este plano</Text>
-            <Text style={styles.iaTxt}>Você está no plano local. Tente gerar de novo quando a IA voltar.</Text>
+            <Text style={styles.iaTitle}>Personalize seu plano</Text>
+            <Text style={styles.iaTxt}>Este é um plano pronto para o seu objetivo.</Text>
           </View>
           <HapticPressable style={styles.iaBtn} onPress={retryIa} disabled={iaBusy}>
-            <Text style={styles.iaBtnTxt}>{iaBusy ? "Gerando…" : "Tentar IA"}</Text>
+            <Text style={styles.iaBtnTxt}>{iaBusy ? "Montando…" : "Personalizar"}</Text>
           </HapticPressable>
         </View>
       ) : null}
@@ -329,14 +360,13 @@ export default function Home() {
         <FilterChip
           icon="time-outline"
           label={(state.profile.sessionDuration || 60) + " min"}
-          onPress={() => {
-            const opts = SESSION_DURATIONS;
-            const cur = opts.indexOf(Number(state.profile.sessionDuration) || 60);
-            state.profile.sessionDuration = opts[(cur + 1) % opts.length];
-            refresh();
-          }}
+          onPress={() => pickOption({
+            title: "Quanto tempo você tem para treinar?",
+            options: SESSION_DURATIONS.map((n) => [n, n + " min"]),
+            value: Number(state.profile.sessionDuration) || 60,
+            onPick: (n) => { state.profile.sessionDuration = n; syncProfile(); }
+          })}
         />
-        <FilterChip icon="body-outline" label={unique.length + " músculo" + (unique.length === 1 ? "" : "s")} />
         <FilterChip
           icon="location-outline"
           label={(loc && loc.name) || "Local"}
@@ -344,26 +374,10 @@ export default function Home() {
         />
       </View>
 
-      <Text style={styles.section}>Músculos trabalhados</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.muscles}>
-        {unique.length ? unique.map((m) => {
-          const art = muscleArt(m);
-          return (
-            <View key={m} style={styles.muscleCard}>
-              <MuscleArt id={m} width={88} height={88} />
-              <Text style={styles.muscleLbl}>{art ? art.label : m}</Text>
-            </View>
-          );
-        }) : <Text style={styles.muted}>Adicione exercícios para ver os grupos.</Text>}
-      </ScrollView>
-
       <View style={styles.exHead}>
         <Text style={styles.sectionInline}>{items.length} exercício{items.length === 1 ? "" : "s"}</Text>
         <View style={styles.exHeadBtns}>
-          <HapticPressable style={styles.round} onPress={() => router.push("/add-exercise")}>
-            <Ionicons name="add" size={20} color={colors.text} />
-          </HapticPressable>
-          <HapticPressable style={styles.round} onPress={() => setMenu({ type: "list" })}>
+          <HapticPressable style={styles.round} hitSlop={6} onPress={() => setMenu({ type: "list" })} accessibilityLabel="Mais opções do treino">
             <Ionicons name="ellipsis-horizontal" size={18} color={colors.text} />
           </HapticPressable>
         </View>
@@ -371,28 +385,41 @@ export default function Home() {
     </View>
   );
 
-  const listFooter = (
+  const listFooter = items.length ? (
     <View>
       <HapticPressable style={styles.action} onPress={() => router.push("/add-exercise")}>
         <View style={styles.actionIcon}>
-          <Ionicons name="add" size={18} color={colors.text} />
+          <Ionicons name="add" size={22} color={colors.accent} />
         </View>
-        <Text style={styles.actionTxt}>Adicionar exercício</Text>
-        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        <Text style={[styles.actionTxt, { color: colors.accent }]}>Adicionar exercício</Text>
       </HapticPressable>
-      {items.length && !live ? (
-        <HapticPressable style={styles.action} onPress={logWorkout}>
-          <View style={styles.actionIcon}>
-            <Ionicons name="checkmark-done" size={18} color={colors.text} />
-          </View>
-          <View style={styles.grow}>
-            <Text style={styles.actionTxt}>Registrar treino</Text>
-            <Text style={styles.actionSub}>Já treinou sem o app? Salve no histórico.</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-        </HapticPressable>
+      {unique.length ? (
+        <>
+          <Text style={styles.section}>Músculos trabalhados</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.muscles}>
+            {unique.map((m) => {
+              const art = muscleArt(m);
+              return (
+                <View key={m} style={styles.muscleCard}>
+                  <MuscleArt id={m} width={88} height={88} />
+                  <Text style={styles.muscleLbl}>{art ? art.label : m}</Text>
+                </View>
+              );
+            })}
+          </ScrollView>
+        </>
       ) : null}
-      <View style={{ height: 88 }} />
+    </View>
+  ) : (
+    <View>
+      <Empty title={days.length ? "Este dia está vazio" : "Você ainda não tem um plano"}>
+        {days.length
+          ? "Adicione os exercícios que quer fazer neste dia."
+          : "Escolha um programa pronto ou monte o seu do zero."}
+      </Empty>
+      {days.length ? null : (
+        <Button ghost label="Ver programas prontos" onPress={() => router.push({ pathname: "/(tabs)/workouts", params: { open: "programs" } })} />
+      )}
     </View>
   );
 
@@ -427,7 +454,7 @@ export default function Home() {
                     onPress={() => { removeExerciseFromDay(state, index); refresh(); }}
                   >
                     <Ionicons name="trash" size={18} color="#fff" />
-                    <Text style={styles.deleteTxt}>Deletar</Text>
+                    <Text style={styles.deleteTxt}>Remover</Text>
                   </HapticPressable>
                 )}
               >
@@ -445,7 +472,7 @@ export default function Home() {
                     <View style={styles.grow}>
                       <Text style={styles.exName}>{e.name}</Text>
                       <Text style={styles.exMeta}>
-                        {it.sets || e.sets || 3} sets  •  {it.reps || e.reps || 12} reps  •  {it.kg || e.kg || 0} kg
+                        {loadLine(it, e)}
                       </Text>
                     </View>
                     <Pressable onPressIn={drag} style={styles.handle} hitSlop={8}>
@@ -460,17 +487,9 @@ export default function Home() {
       />
 
       <View style={styles.ctaBar}>
-        <HapticPressable
-          style={styles.share}
-          onPress={shareDay}
-          disabled={sharing}
-          accessibilityLabel="Compartilhar treino"
-        >
-          <Ionicons name="share-outline" size={20} color={colors.text} />
-        </HapticPressable>
         <HapticPressable style={styles.cta} onPress={begin}>
           {live ? <Ionicons name="play" size={16} color="#fff" /> : null}
-          <Text style={styles.ctaTxt}>{live ? "Continuar treino" : items.length ? "Iniciar treino" : "Montar treino"}</Text>
+          <Text style={styles.ctaTxt}>{live ? "Continuar treino" : items.length ? "Iniciar treino" : "Adicionar exercícios"}</Text>
         </HapticPressable>
       </View>
 
@@ -500,9 +519,16 @@ export default function Home() {
         />
         <SheetRow
           icon="bookmark-outline"
-          label="Salvar treino"
+          label="Salvar como ficha"
           onPress={saveDayAsWorkout}
         />
+        {items.length ? (
+          <SheetRow icon="share-outline" label="Compartilhar treino" onPress={() => { setMenu(null); shareDay(); }} />
+        ) : null}
+        {items.length && !live ? (
+          <SheetRow icon="checkmark-done" label="Registrar como feito" onPress={() => { setMenu(null); logWorkout(); }} />
+        ) : null}
+        <SheetRow icon="trash-outline" label="Excluir plano" danger onPress={confirmRemovePlan} />
       </DismissSheet>
       ) : null}
 
@@ -515,27 +541,29 @@ export default function Home() {
         <SheetRow
           icon="barbell-outline"
           label="Peso e repetições"
-          right={(menu.item.kg || 0) + " kg · " + (menu.item.reps || 12)}
+          right={(menu.item.kg || 0) + " kg · " + (menu.item.reps || 12) + " reps"}
           onPress={() => setLoadEdit({ kg: Number(menu.item.kg) || 0, reps: Number(menu.item.reps) || 12 })}
         />
         <SheetRow
           icon="timer-outline"
-          label="Editar tempo de descanso"
-          right={(menu.item.rest || 60) + "s"}
-          onPress={() => {
-            const cur = Number(menu.item.rest) || 60;
-            const next = REST_STEPS.find((n) => n > cur) || REST_STEPS[0];
-            updateDayItem(state, menu.index, { rest: next });
-            persistPlan(state);
-            refresh();
-            setMenu(Object.assign({}, menu, { item: Object.assign({}, menu.item, { rest: next }) }));
-          }}
+          label="Descanso"
+          right={restLabel(Number(menu.item.rest) || 60)}
+          onPress={() => pickOption({
+            title: "Descanso entre as séries",
+            options: REST_STEPS.map((n) => [n, restLabel(n)]),
+            value: Number(menu.item.rest) || 60,
+            onPick: (next) => {
+              updateDayItem(state, menu.index, { rest: next });
+              refresh();
+              setMenu(Object.assign({}, menu, { item: Object.assign({}, menu.item, { rest: next }) }));
+            }
+          })}
         />
         <SheetRow icon="swap-horizontal" label="Substituir exercício" onPress={() => {
           setMenu(null);
           router.push({ pathname: "/add-exercise", params: { replace: String(menu.index) } });
         }} />
-        <SheetRow icon="play-circle-outline" label="Vídeo e instruções" onPress={() => {
+        <SheetRow icon="play-circle-outline" label="Como fazer" onPress={() => {
           setMenu(null);
           router.push("/exercise/" + menu.exercise.id);
         }} />
@@ -664,6 +692,12 @@ function DismissSheet({ onClose, children }) {
   );
 }
 
+function loadLine(it, e) {
+  const sets = it.sets || e.sets || 3;
+  const kg = Number(it.kg ?? e.kg) || 0;
+  return sets + " × " + (it.reps || e.reps || 12) + (kg ? " · " + String(kg).replace(".", ",") + " kg" : " · sem carga");
+}
+
 function greeting(name) {
   const h = new Date().getHours();
   const hi = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
@@ -709,22 +743,22 @@ function styleFactory(c) {
   scroll: { paddingHorizontal: 16, paddingBottom: 24 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
   kicker: { color: c.muted, fontSize: 13, fontWeight: "600", marginBottom: 2 },
-  title: { color: c.text, fontSize: 24, fontWeight: "800" },
+  title: { color: c.text, fontSize: 28, fontWeight: "700", letterSpacing: -0.4 },
   headerBtns: { flexDirection: "row", gap: 8 },
   iconBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: c.surface, alignItems: "center", justifyContent: "center" },
   iaBanner: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.surface, borderRadius: 16, padding: 14, marginBottom: 16, borderWidth: 1, borderColor: "transparent" },
-  iaTitle: { color: c.text, fontWeight: "800", fontSize: 14 },
+  iaTitle: { color: c.text, fontWeight: "700", fontSize: 14 },
   iaTxt: { color: c.muted, fontSize: 12, lineHeight: 17, marginTop: 4 },
   iaBtn: { backgroundColor: c.red, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
-  iaBtnTxt: { color: "#fff", fontWeight: "800", fontSize: 12 },
+  iaBtnTxt: { color: "#fff", fontWeight: "700", fontSize: 12 },
   days: { gap: 8, paddingBottom: 12 },
   dayTab: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, backgroundColor: c.surface, borderWidth: 1, borderColor: "transparent", minWidth: 64 },
-  dayTabOn: { backgroundColor: c.redSoft, borderColor: c.red },
+  dayTabOn: { backgroundColor: c.text },
   dayEdit: { alignItems: "center", justifyContent: "center", minWidth: 72 },
-  dayTxt: { color: c.muted, fontWeight: "800", fontSize: 11, letterSpacing: 0.6, maxWidth: 132 },
-  dayTxtOn: { color: c.text },
-  dayName: { color: c.muted, fontSize: 12, fontWeight: "600", marginTop: 2, maxWidth: 140 },
-  dayNameOn: { color: c.muted2 },
+  dayTxt: { color: c.text, fontWeight: "600", fontSize: 15, maxWidth: 132 },
+  dayTxtOn: { color: c.bg },
+  dayName: { color: c.muted, fontSize: 13, fontWeight: "400", marginTop: 2, maxWidth: 140 },
+  dayNameOn: { color: c.bg, opacity: 0.7 },
   filters: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 8 },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: "transparent", maxWidth: "100%" },
   chipTxt: { color: c.text, fontWeight: "700", fontSize: 13, flexShrink: 1 },
@@ -742,17 +776,15 @@ function styleFactory(c) {
   rowActive: { opacity: 0.88 },
   handle: { paddingHorizontal: 4, paddingVertical: 8 },
   grow: { flex: 1 },
-  exName: { color: c.text, fontSize: 16, fontWeight: "700" },
-  exMeta: { color: c.muted, marginTop: 4, fontSize: 13 },
+  exName: { color: c.text, fontSize: 17, fontWeight: "600" },
+  exMeta: { color: c.muted, marginTop: 4, fontSize: 15, fontVariant: ["tabular-nums"] },
   delete: { backgroundColor: c.danger, width: 88, alignItems: "center", justifyContent: "center" },
-  deleteTxt: { color: "#fff", fontWeight: "800", fontSize: 11, marginTop: 4, textTransform: "uppercase" },
+  deleteTxt: { color: "#fff", fontWeight: "700", fontSize: 11, marginTop: 4 },
   action: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14 },
   actionIcon: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: "transparent", alignItems: "center", justifyContent: "center" },
   actionTxt: { flex: 1, color: c.text, fontWeight: "600", fontSize: 15 },
-  actionSub: { color: c.muted, fontSize: 12, marginTop: 2 },
-  ctaBar: { position: "absolute", left: 16, right: 16, bottom: 12, flexDirection: "row", alignItems: "center", gap: 10 },
-  share: { width: 52, height: 52, borderRadius: 16, backgroundColor: c.surface3, alignItems: "center", justifyContent: "center" },
-  cta: { flex: 1, height: 52, borderRadius: 16, backgroundColor: c.red, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8, shadowColor: c.red, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  ctaBar: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, backgroundColor: c.bg },
+  cta: { height: 52, borderRadius: 16, backgroundColor: c.red, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 8 },
   ctaTxt: { color: "#fff", fontWeight: "700", fontSize: 16, letterSpacing: -0.2 },
   sheetModal: { flex: 1, justifyContent: "flex-end" },
   sheetDim: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.55)" },
@@ -760,10 +792,10 @@ function styleFactory(c) {
   sheetHandle: { alignItems: "center", paddingTop: 10, paddingBottom: 12 },
   grabber: { width: 40, height: 5, borderRadius: 3, backgroundColor: c.line },
   sheetHead: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 12 },
-  sheetTitle: { color: c.text, fontSize: 18, fontWeight: "800", flex: 1 },
+  sheetTitle: { color: c.text, fontSize: 18, fontWeight: "700", flex: 1 },
   applyAll: { alignItems: "center", paddingVertical: 12, marginTop: 4 },
   applyAllTxt: { color: c.muted2, fontWeight: "700", fontSize: 13 },
-  sheetDone: { color: c.red, fontWeight: "800" },
+  sheetDone: { color: c.red, fontWeight: "700" },
   loadModal: { flex: 1, justifyContent: "flex-end" },
   loadDim: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.55)" },
   loadSheet: { backgroundColor: c.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 18, paddingBottom: 28 },

@@ -40,7 +40,7 @@ export default function Ai() {
   const styles = useStyles(styleFactory);
   const { state, refresh } = useAppState();
   const [phase, setPhase] = useState("loading");
-  const [hint, setHint] = useState("Ficha com os aparelhos do LumenFit.");
+  const [hint, setHint] = useState("Escolhendo os exercícios para o seu objetivo.");
 
   function goHome() {
     refresh();
@@ -49,7 +49,7 @@ export default function Ai() {
 
   async function startGenerate(retry) {
     setPhase("loading");
-    setHint(retry ? "Tentando de novo com a IA." : "Ficha com os aparelhos do LumenFit.");
+    setHint(retry ? "Tentando de novo." : "Escolhendo os exercícios para o seu objetivo.");
     if (!pendingGenerate) pendingGenerate = runGenerate(state, retry).finally(() => { pendingGenerate = null; });
     try {
       const result = await pendingGenerate;
@@ -72,7 +72,7 @@ export default function Ai() {
     }
     startGenerate(false);
     const failHint = setTimeout(() => {
-      setHint("Ainda montando. A IA está demorando.");
+      setHint("Está demorando um pouco mais que o normal.");
     }, 20000);
     return () => clearTimeout(failHint);
   }, []);
@@ -81,12 +81,12 @@ export default function Ai() {
     return (
       <Screen noNav>
         <View style={styles.box}>
-          <Text style={styles.h}>A IA não montou o plano</Text>
+          <Text style={styles.h}>Não deu para personalizar agora</Text>
           <Text style={styles.p}>
-            O servidor não conseguiu falar com a IA agora. Você pode tentar de novo ou seguir com um plano local e gerar depois.
+            Separamos um plano pronto para o seu objetivo. Você pode começar por ele e personalizar depois.
           </Text>
-          <Button label="Tentar com a IA de novo" onPress={() => startGenerate(true)} />
-          <Button ghost label="Continuar com plano local" onPress={goHome} />
+          <Button label="Usar o plano pronto" onPress={goHome} />
+          <Button ghost label="Tentar personalizar de novo" onPress={() => startGenerate(true)} />
         </View>
       </Screen>
     );
@@ -104,7 +104,7 @@ export default function Ai() {
 function styleFactory(c) {
   return {
   box: { marginTop: 64 },
-  h: { color: c.text, fontSize: 22, fontWeight: "800", textAlign: "center", marginTop: 16 },
+  h: { color: c.text, fontSize: 22, fontWeight: "700", textAlign: "center", marginTop: 16 },
   p: { color: c.muted, textAlign: "center", marginTop: 8, marginBottom: 20, paddingHorizontal: 24, lineHeight: 20 }
 };
 }

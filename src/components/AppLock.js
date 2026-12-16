@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Image, Text, View } from "react-native";
+import { AppState, Text, View } from "react-native";
 import { SessionService } from "@shared/services/account/SessionService.js";
 import { BiometricService } from "@shared/services/account/BiometricService.js";
 import { HapticPressable } from "./HapticPressable.js";
+import { LogoMark } from "./Logo.js";
 import { useStyles } from "../theme.js";
 
 const LOCK_AFTER_MS = 5 * 60 * 1000;
@@ -74,7 +75,7 @@ export function AppLock({ children }) {
       {children}
       {locked ? (
         <HapticPressable style={styles.cover} onPress={unlock} disabled={busy}>
-          <Image source={require("../../assets/logo.png")} style={styles.logo} />
+          <View style={styles.logo}><LogoMark width={96} /></View>
           <Text style={styles.title}>LumenFit</Text>
           <Text style={styles.sub}>
             {busy ? "Aguardando " + label + "…" : "Use " + label + " para continuar"}
@@ -99,8 +100,8 @@ function styleFactory(c) {
       justifyContent: "center",
       paddingHorizontal: 28
     },
-    logo: { width: 96, height: 96, borderRadius: 28, marginBottom: 18 },
-    title: { color: c.text, fontSize: 28, fontWeight: "800", letterSpacing: 0.6 },
+    logo: { marginBottom: 22 },
+    title: { color: c.text, fontSize: 28, fontWeight: "700" },
     sub: { color: c.muted, marginTop: 10, textAlign: "center", fontSize: 15, lineHeight: 22 }
   };
 }

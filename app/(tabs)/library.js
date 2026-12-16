@@ -11,6 +11,11 @@ import { ChestLibraryService } from "@shared/services/exercises/ChestLibraryServ
 import { D, exerciseOf } from "../../src/catalog.js";
 import { useStyles } from "../../src/theme.js";
 
+// "triceps" tem que achar "Tríceps".
+function fold(text) {
+  return String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
 function countByMuscle() {
   const counts = {};
   MUSCLE_ART.forEach((m) => { counts[m.id] = 0; });
@@ -29,13 +34,13 @@ export default function Library() {
   const counts = useMemo(() => countByMuscle(), []);
   const favs = (state.favorites || []).map((id) => exerciseOf(id)).filter(Boolean);
   const search = q.trim()
-    ? D.exercises.filter((ex) => ((ex.name || "") + " " + (ex.originalName || "")).toLowerCase().indexOf(q.toLowerCase()) >= 0).slice(0, 40)
+    ? D.exercises.filter((ex) => fold((ex.name || "") + " " + (ex.originalName || "")).indexOf(fold(q.trim())) >= 0).slice(0, 40)
     : [];
 
   return (
     <Screen>
       <Title style={styles.heading}>Exercícios</Title>
-      <Field placeholder="Buscar exercício" value={q} onChangeText={setQ} />
+      <Field placeholder="Buscar exercício" value={q} onChangeText={setQ} autoCorrect={false} clearButtonMode="while-editing" />
       <Segmented
         options={[{ id: "muscle", label: "Por músculo" }, { id: "favorites", label: "Favoritos" }]}
         value={tab}
@@ -48,7 +53,7 @@ export default function Library() {
       ) : tab === "favorites" ? (
         favs.length ? favs.map((ex) => (
           <Row key={ex.id} title={ex.name} subtitle={ex.equipment} thumb={<ExerciseThumb exercise={ex} />} onPress={() => router.push("/exercise/" + ex.id)} />
-        )) : <Empty>Ainda não há favoritos.</Empty>
+        )) : <Empty title="Nenhum favorito">Toque no coração de um exercício para guardar aqui.</Empty>
       ) : (
         <View style={styles.list}>
           {MUSCLE_ART.map((m) => {
